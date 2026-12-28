@@ -151,6 +151,31 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         requestAudioPermissionIfNeeded()
         refreshDrawerStats()
         renderCurrentScreen()
+
+        repo.onReady {
+            runOnUiThread {
+                refreshDrawerStats()
+                if (!searchMode) renderCurrentScreen()
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    binding.drawerLayout.isDrawerOpen(GravityCompat.START) -> binding.drawerLayout.closeDrawer(GravityCompat.START)
+                    searchMode -> toggleSearch()
+                    currentScreen != "listen_now" -> {
+                        currentScreen = "listen_now"
+                        binding.navigationView.setCheckedItem(R.id.nav_listen_now)
+                        renderCurrentScreen()
+                    }
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
     }
 
     private fun requestAudioPermissionIfNeeded() {
@@ -302,6 +327,10 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         addSectionHeader("Recent activity")
         val albums = repo.getAlbums()
         val albumGrid = androidx.recyclerview.widget.RecyclerView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             layoutManager = GridLayoutManager(this@MainActivity, 2)
             isNestedScrollingEnabled = false
             setPadding(dp(7), 0, dp(7), 0)
@@ -319,6 +348,10 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         addSectionHeader("Top tracks in your library")
         val top = repo.allTracks.sortedByDescending { it.playCount }
         val trackRv = androidx.recyclerview.widget.RecyclerView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             layoutManager = LinearLayoutManager(this@MainActivity)
             isNestedScrollingEnabled = false
             adapter = TrackAdapter(

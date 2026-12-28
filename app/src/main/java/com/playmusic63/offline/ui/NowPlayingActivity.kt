@@ -65,8 +65,11 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
         ) {
             override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                service?.moveQueueItem(vh.bindingAdapterPosition, target.bindingAdapterPosition)
-                queueAdapter.notifyItemMoved(vh.bindingAdapterPosition, target.bindingAdapterPosition)
+                val from = vh.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                val svc = service ?: return false
+                svc.moveQueueItem(from, to)
+                queueAdapter.moveItem(from, to, svc.queueIndex)
                 return true
             }
             override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {

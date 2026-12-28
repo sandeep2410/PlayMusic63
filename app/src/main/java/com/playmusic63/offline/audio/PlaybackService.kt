@@ -130,12 +130,36 @@ class PlaybackService : MediaSessionService() {
             override fun onRepeatModeChanged(repeatMode: Int) = notifyListeners()
         })
 
-        // Preload initial demo queue
-        val initial = PlayMusicApp.instance.repository.allTracks
-        if (initial.isNotEmpty()) {
-            setQueueInternal(initial, 0, "My Library", autoPlay = false)
+        // Preload initial demo queue asynchronously once ready
+        PlayMusicApp.instance.repository.onReady {
+            if (queue.isEmpty()) {
+                val initial = PlayMusicApp.instance.repository.allTracks
+                if (initial.isNotEmpty()) {
+                    setQueueInternal(initial, 0, "My Library", autoPlay = false)
+                }
+            }
         }
         mainHandler.post(tickRunnable)
+    }
+
+    private fun Track.toMediaItem(): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setUri(Uri.parse(uri))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album)
+                    .setArtworkUri(artUri?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
+                    .build()
+            )
+            .build()
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -170,20 +194,7 @@ class PlaybackService : MediaSessionService() {
         queueIndex = startIndex.coerceIn(0, tracks.size - 1)
         queueSource = sourceLabel
 
-        val items = tracks.map { t ->
-            MediaItem.Builder()
-                .setMediaId(t.id)
-                .setUri(Uri.parse(t.uri))
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(t.title)
-                        .setArtist(t.artist)
-                        .setAlbumTitle(t.album)
-                        .build()
-                )
-                .build()
-        }
-        player.setMediaItems(items, queueIndex, 0L)
+        player.setMediaItems(tracks.map { it.toMediaItem() }, queueIndex, 0L)
         player.prepare()
         if (autoPlay) {
             player.play()
@@ -219,13 +230,13 @@ class PlaybackService : MediaSessionService() {
     fun playNextInQueue(track: Track) {
         val insertIdx = (queueIndex + 1).coerceAtMost(queue.size)
         queue.add(insertIdx, track)
-        player.addMediaItem(insertIdx, MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.uri)).build())
+        player.addMediaItem(insertIdx, track.toMediaItem())
         notifyListeners()
     }
 
     fun addToQueue(track: Track) {
         queue.add(track)
-        player.addMediaItem(MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.uri)).build())
+        player.addMediaItem(track.toMediaItem())
         notifyListeners()
     }
 
@@ -234,8 +245,7 @@ class PlaybackService : MediaSessionService() {
         val item = queue.removeAt(from)
         queue.add(to, item)
         player.moveMediaItem(from, to)
-        queueIndex = player.currentMediaItemIndex
-        notifyListeners()
+        queueIndex = player.currentMediaItemIndex.coerceIn(0, queue.size - 1)
     }
 
     fun removeQueueItem(index: Int) {
@@ -267,7 +277,9 @@ class PlaybackService : MediaSessionService() {
 
     fun applyEq(settings: EqSettings) {
         PlayMusicApp.instance.db.eqSettings = settings
-        effectsManager.attachToSession(player.audioSessionId, settings)
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
+            effectsManager.attachToSession(player.audioSessionId, settings)
+        }
     }
 
     fun setSleepTimerMinutes(minutes: Int, fadeOut: Boolean) {

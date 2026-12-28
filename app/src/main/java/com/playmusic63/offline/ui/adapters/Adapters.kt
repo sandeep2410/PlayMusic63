@@ -120,12 +120,14 @@ class CardGridAdapter(
 }
 
 class QueueAdapter(
-    private var items: List<Track>,
+    items: List<Track>,
     private var currentIndex: Int,
     private val onClick: (Int) -> Unit,
     private val onRemove: (Int) -> Unit,
     private val onStartDrag: (RecyclerView.ViewHolder) -> Unit
 ) : RecyclerView.Adapter<QueueAdapter.VH>() {
+
+    private val items: MutableList<Track> = items.toMutableList()
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val drag: ImageView = v.findViewById(R.id.ivDragHandle)
@@ -136,9 +138,18 @@ class QueueAdapter(
     }
 
     fun update(newItems: List<Track>, curIdx: Int) {
-        items = newItems.toList()
+        items.clear()
+        items.addAll(newItems)
         currentIndex = curIdx
         notifyDataSetChanged()
+    }
+
+    fun moveItem(from: Int, to: Int, newCurIndex: Int) {
+        if (from !in items.indices || to !in items.indices || from == to) return
+        val moved = items.removeAt(from)
+        items.add(to, moved)
+        currentIndex = newCurIndex
+        notifyItemMoved(from, to)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =

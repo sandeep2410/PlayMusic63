@@ -4,13 +4,39 @@ import android.content.Context
 import android.net.Uri
 import com.playmusic63.offline.R
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
 class MusicRepository(private val context: Context, val db: LibraryDatabase) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val readyListeners = mutableListOf<() -> Unit>()
 
     var allTracks: MutableList<Track> = mutableListOf()
         private set
 
+    @Volatile
+    var isInitialized: Boolean = false
+        private set
+
     init {
-        reloadAll()
+        val imported = db.getImportedTracks()
+        allTracks = imported.toMutableList()
+        scope.launch {
+            reloadAll(includeMediaStore = false)
+            isInitialized = true
+            withContext(Dispatchers.Main) {
+                readyListeners.toList().forEach { it() }
+            }
+        }
+    }
+
+    fun onReady(callback: () -> Unit) {
+        if (isInitialized) callback()
+        else readyListeners.add(callback)
     }
 
     fun reloadAll(includeMediaStore: Boolean = true) {

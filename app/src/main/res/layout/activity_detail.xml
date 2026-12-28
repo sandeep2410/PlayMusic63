@@ -29,48 +29,66 @@
                 android:orientation="vertical"
                 android:paddingBottom="32dp">
 
-                <ImageView
-                    android:id="@+id/ivDetailCover"
-                    android:layout_width="match_parent"
-                    android:layout_height="260dp"
-                    android:contentDescription="Hero cover"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/cover_midnight" />
-
-                <!-- Signature GPM 6.3 Palette-tinted band with straddling orange Play FAB -->
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
 
                     <LinearLayout
-                        android:id="@+id/detailBand"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@color/bg_np_deck_default"
-                        android:orientation="vertical"
-                        android:paddingStart="16dp"
-                        android:paddingTop="16dp"
-                        android:paddingEnd="80dp"
-                        android:paddingBottom="16dp">
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/tvDetailTitle"
+                        <ImageView
+                            android:id="@+id/ivDetailCover"
+                            android:layout_width="match_parent"
+                            android:layout_height="260dp"
+                            android:contentDescription="Hero cover"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/cover_midnight" />
+
+                        <LinearLayout
+                            android:id="@+id/detailBand"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif-medium"
-                            android:text="Album Title"
-                            android:textColor="@color/white"
-                            android:textSize="20sp" />
+                            android:background="@color/bg_np_deck_default"
+                            android:orientation="vertical"
+                            android:paddingStart="16dp"
+                            android:paddingTop="16dp"
+                            android:paddingEnd="80dp"
+                            android:paddingBottom="16dp">
 
-                        <TextView
-                            android:id="@+id/tvDetailSub"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="Artist · Year"
-                            android:textColor="#CCFFFFFF"
-                            android:textSize="13sp" />
+                            <TextView
+                                android:id="@+id/tvDetailTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Album Title"
+                                android:textColor="@color/white"
+                                android:textSize="20sp" />
+
+                            <TextView
+                                android:id="@+id/tvDetailSub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="Artist · Year"
+                                android:textColor="#CCFFFFFF"
+                                android:textSize="13sp" />
+                        </LinearLayout>
                     </LinearLayout>
+
+                    <com.google.android.material.floatingactionbutton.FloatingActionButton
+                        android:id="@+id/fabDetailPlay"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="232dp"
+                        android:layout_marginEnd="16dp"
+                        android:contentDescription="Play all"
+                        android:src="@drawable/ic_play"
+                        app:backgroundTint="@color/gpm_orange"
+                        app:elevation="6dp"
+                        app:tint="@color/white" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -119,16 +137,4 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
     </LinearLayout>
-
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabDetailPlay"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        android:contentDescription="Play all"
-        android:src="@drawable/ic_play"
-        app:backgroundTint="@color/gpm_orange"
-        app:layout_anchor="@id/detailBand"
-        app:layout_anchorGravity="top|end"
-        app:tint="@color/white" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
