@@ -553,13 +553,24 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
     }
 
+    private var lastMiniTrackId: String? = null
+
     override fun onPlaybackStateChanged() {
         runOnUiThread {
             val svc = service ?: return@runOnUiThread
             val t = svc.currentTrack() ?: return@runOnUiThread
             binding.tvMiniTitle.text = t.title
             binding.tvMiniArtist.text = t.artist
-            ArtworkLoader.loadInto(binding.ivMiniArt, t.artUri, t.fallbackArtRes)
+            if (lastMiniTrackId != null && lastMiniTrackId != t.id) {
+                binding.ivMiniArt.animate().translationX(-28f).alpha(0.35f).setDuration(110L).withEndAction {
+                    ArtworkLoader.loadInto(binding.ivMiniArt, t.artUri, t.fallbackArtRes)
+                    binding.ivMiniArt.translationX = 28f
+                    binding.ivMiniArt.animate().translationX(0f).alpha(1f).setDuration(180L).start()
+                }.start()
+            } else {
+                ArtworkLoader.loadInto(binding.ivMiniArt, t.artUri, t.fallbackArtRes)
+            }
+            lastMiniTrackId = t.id
             binding.btnMiniPlay.setImageResource(if (svc.player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         }
     }

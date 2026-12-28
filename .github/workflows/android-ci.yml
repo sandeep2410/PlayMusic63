@@ -27,9 +27,8 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - name: Prepare Release APK
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            cp app/build/outputs/apk/debug/app-debug.apk "PlayMusic63-${TAG}-debug.apk"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk "PlayMusic63-${GITHUB_REF_NAME}-debug.apk"
           else
             cp app/build/outputs/apk/debug/app-debug.apk "PlayMusic63-debug.apk"
           fi
@@ -38,22 +37,12 @@ jobs:
         with:
           name: PlayMusic63-debug-apk
           path: PlayMusic63-*.apk
-      - name: Publish GitHub Release (on tags)
+      - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="PlayMusic63-${GITHUB_REF_NAME}-debug.apk"
           SHA=$(sha256sum "$APK" | awk '{print $1}')
-          gh release create "$GITHUB_REF_NAME" "$APK" \
-            --title "Play Music 6.3 Offline (${GITHUB_REF_NAME})" \
-            --notes "Installable offline Android APK replicating Google Play Music 6.3 in Dark Mode with dynamic Palette Now Playing tinting, 5-band Equalizer, Bass Boost, Sleep Timer, draggable queue, MediaStore + SAF audio import, and 6 built-in demo tracks.
-
-- **Package:** \`com.playmusic63.offline\` (\`6.3.0-offline\`)
-- **Permissions:** Zero \`INTERNET\` permission (100% offline)
-- **SHA-256:** \`$SHA\`
-
-### Install on Android
-1. Download \`$APK\` below.
-2. Open it on your Android device (allow **Install unknown apps** if prompted).
-3. Launch **Play Music** and grant audio storage permission to scan your local MP3/FLAC/M4A/WAV/OGG library."
+          NOTES="Installable offline Android APK (Google Play Music 6.3 Dark Mode + Spotify-proportioned gliding album sheet deck, live notification bar artwork & tinting, and device-adaptive 5-band Equalizer). Package: com.playmusic63.offline | Zero INTERNET permission | SHA-256: ${SHA}"
+          gh release create "$GITHUB_REF_NAME" "$APK" --title "Play Music 6.3 Offline (${GITHUB_REF_NAME})" --notes "$NOTES"

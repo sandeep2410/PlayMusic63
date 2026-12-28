@@ -99,6 +99,17 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(launchIntent)
             .build()
 
+        setMediaNotificationProvider(
+            androidx.media3.session.DefaultMediaNotificationProvider.Builder(this)
+                .setNotificationId(1001)
+                .setChannelId("playmusic63_playback")
+                .setChannelName(com.playmusic63.offline.R.string.app_name)
+                .build()
+                .apply {
+                    setSmallIcon(com.playmusic63.offline.R.drawable.ic_headset)
+                }
+        )
+
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (sleepEndOfTrack && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
@@ -142,19 +153,49 @@ class PlaybackService : MediaSessionService() {
         mainHandler.post(tickRunnable)
     }
 
-    private fun Track.toMediaItem(): MediaItem =
-        MediaItem.Builder()
+    private val artworkBytesCache = HashMap<String, ByteArray>()
+
+    private fun Track.resolveArtworkBytes(): ByteArray? {
+        val key = artUri?.takeIf { it.isNotBlank() } ?: "res:$fallbackArtRes"
+        artworkBytesCache[key]?.let { return it }
+        val bmp = runCatching {
+            if (!artUri.isNullOrBlank()) {
+                contentResolver.openInputStream(Uri.parse(artUri))?.use { stream ->
+                    android.graphics.BitmapFactory.decodeStream(stream)
+                }
+            } else {
+                val res = if (fallbackArtRes != 0) fallbackArtRes else com.playmusic63.offline.R.drawable.cover_midnight
+                android.graphics.BitmapFactory.decodeResource(resources, res)
+            }
+        }.getOrNull() ?: return null
+        val scaled = if (bmp.width > 512 || bmp.height > 512) {
+            android.graphics.Bitmap.createScaledBitmap(bmp, 512, 512, true)
+        } else bmp
+        val baos = java.io.ByteArrayOutputStream()
+        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, baos)
+        val bytes = baos.toByteArray()
+        artworkBytesCache[key] = bytes
+        return bytes
+    }
+
+    private fun Track.toMediaItem(): MediaItem {
+        val metaBuilder = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setGenre(genre)
+            .setIsPlayable(true)
+        resolveArtworkBytes()?.let { bytes ->
+            metaBuilder.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+        } ?: artUri?.takeIf { it.isNotBlank() }?.let {
+            metaBuilder.setArtworkUri(Uri.parse(it))
+        }
+        return MediaItem.Builder()
             .setMediaId(id)
             .setUri(Uri.parse(uri))
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artist)
-                    .setAlbumTitle(album)
-                    .setArtworkUri(artUri?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
-                    .build()
-            )
+            .setMediaMetadata(metaBuilder.build())
             .build()
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!player.playWhenReady || player.mediaItemCount == 0) {

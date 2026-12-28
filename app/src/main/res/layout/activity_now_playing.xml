@@ -91,13 +91,21 @@
         android:layout_weight="1"
         android:background="#0D0D0F">
 
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/vpAlbumSheets"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false" />
+
         <ImageView
-            android:id="@+id/ivNpArt"
+            android:id="@+id/ivNpArtFallback"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:contentDescription="Album artwork"
             android:scaleType="centerCrop"
-            android:src="@drawable/cover_midnight" />
+            android:src="@drawable/cover_midnight"
+            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/queuePanel"

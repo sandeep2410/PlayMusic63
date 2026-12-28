@@ -66,25 +66,42 @@ class EqualizerActivity : AppCompatActivity() {
             }
         }
 
-        // Build 5 interactive frequency sliders
+        // Build Spotify-style device-adaptive 5-band Equalizer columns (fits any phone/tablet!)
+        binding.bandsContainer.orientation = LinearLayout.HORIZONTAL
+        val d = resources.displayMetrics.density
         AudioEffectsManager.FREQ_LABELS.forEachIndexed { idx, freq ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 12, 0, 12)
-            }
-            val tvFreq = TextView(this).apply {
-                text = freq; setTextColor(Color.parseColor("#A9A9B2")); textSize = 12.5f
-                layoutParams = LinearLayout.LayoutParams(150, LinearLayout.LayoutParams.WRAP_CONTENT)
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setPadding((2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt(), (4 * d).toInt())
             }
             val tvDb = TextView(this).apply {
-                setTextColor(Color.parseColor("#FF7043")); textSize = 12.5f; gravity = Gravity.END
-                layoutParams = LinearLayout.LayoutParams(120, LinearLayout.LayoutParams.WRAP_CONTENT)
+                setTextColor(Color.parseColor("#FF7043"))
+                textSize = 11.5f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val sliderWrap = android.widget.FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (138 * d).toInt()
+                )
             }
             val sb = SeekBar(this).apply {
                 max = 24
                 progress = settings.bandsDb[idx] + 12
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                rotation = -90f
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF5722"))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF5722"))
+                layoutParams = android.widget.FrameLayout.LayoutParams(
+                    (126 * d).toInt(),
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onStartTrackingTouch(s: SeekBar?) {}
                     override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -100,9 +117,20 @@ class EqualizerActivity : AppCompatActivity() {
                     }
                 })
             }
+            val tvFreq = TextView(this).apply {
+                text = freq
+                setTextColor(Color.parseColor("#A9A9B2"))
+                textSize = 11.5f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            sliderWrap.addView(sb)
             bandSeekBars.add(sb); bandLabels.add(tvDb)
-            row.addView(tvFreq); row.addView(sb); row.addView(tvDb)
-            binding.bandsContainer.addView(row)
+            col.addView(tvDb); col.addView(sliderWrap); col.addView(tvFreq)
+            binding.bandsContainer.addView(col)
         }
         syncBandsUi()
 
