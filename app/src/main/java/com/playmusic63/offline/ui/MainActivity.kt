@@ -81,6 +81,30 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        WindowInsetsHelper.applySystemBarPadding(
+            root = binding.drawerLayout,
+            topView = binding.appBar,
+            bottomView = binding.miniPlayer,
+            applyHorizontalOnRoot = true
+        )
+        WindowInsetsHelper.applyTopInset(binding.navigationView.getHeaderView(0))
+        WindowInsetsHelper.useLightSystemBarIcons(this, lightIcons = false)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.contentHost) { v, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+            (v.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.bottomMargin = dp(60) + bars.bottom
+                v.layoutParams = lp
+            }
+            (binding.fabNewPlaylist.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.bottomMargin = dp(76) + bars.bottom
+                binding.fabNewPlaylist.layoutParams = lp
+            }
+            insets
+        }
+
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
 

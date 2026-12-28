@@ -37,6 +37,13 @@ class DetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applySystemBarPadding(
+            root = binding.root,
+            topView = binding.detailToolbar,
+            bottomView = binding.rvDetailTracks,
+            applyHorizontalOnRoot = true
+        )
+        WindowInsetsHelper.useLightSystemBarIcons(this, lightIcons = false)
 
         kind = intent.getStringExtra(EXTRA_KIND) ?: "album"
         itemId = intent.getStringExtra(EXTRA_ID) ?: ""

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -13,8 +14,8 @@ import android.os.IBinder
 import android.view.View
 import android.widget.SeekBar
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.Player
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,10 +24,13 @@ import androidx.viewpager2.widget.ViewPager2
 import com.playmusic63.offline.PlayMusicApp
 import com.playmusic63.offline.R
 import com.playmusic63.offline.audio.PlaybackService
+import com.playmusic63.offline.data.LyricsParser
+import com.playmusic63.offline.data.TrackLyrics
 import com.playmusic63.offline.data.formatDuration
 import com.playmusic63.offline.databinding.ActivityNowPlayingBinding
 import com.playmusic63.offline.ui.adapters.AlbumSheetAdapter
 import com.playmusic63.offline.ui.adapters.GlidingSheetPageTransformer
+import com.playmusic63.offline.ui.adapters.LyricsAdapter
 import com.playmusic63.offline.ui.adapters.QueueAdapter
 
 class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
@@ -35,14 +39,35 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
     private var service: PlaybackService? = null
     private var bound = false
     private var queueVisible = false
+    private var lyricsVisible = false
     private var userSeeking = false
     private var ignoringPageCallback = false
     private lateinit var queueAdapter: QueueAdapter
     private lateinit var sheetAdapter: AlbumSheetAdapter
+    private lateinit var lyricsAdapter: LyricsAdapter
     private var itemTouchHelper: ItemTouchHelper? = null
 
+    private var currentLyrics: TrackLyrics? = null
+    private var currentLyricsTrackId: String? = null
+    private var currentAccentColor: Int = Color.parseColor("#FF5722")
     private var currentTopColor = Color.parseColor("#18181B")
     private var currentDeckColor = Color.parseColor("#211B18")
+
+    private val lyricsPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val t = service?.currentTrack() ?: return@registerForActivityResult
+        val text = runCatching {
+            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        }.getOrNull()
+        if (!text.isNullOrBlank()) {
+            LyricsParser.saveCustomLyrics(this, t.id, text)
+            currentLyricsTrackId = null
+            loadLyricsForCurrentTrack(force = true)
+            Toast.makeText(this, "Lyrics attached offline", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Could not read lyrics file", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -62,6 +87,32 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         binding = ActivityNowPlayingBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isLandscape) {
+            WindowInsetsHelper.applySystemBarPadding(
+                root = binding.npRoot,
+                topView = binding.npTopBar,
+                bottomView = binding.npDeck,
+                applyHorizontalOnRoot = true
+            )
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.npStage) { v, insets ->
+                val bars = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                        androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                )
+                v.setPadding(0, bars.top, 0, bars.bottom)
+                insets
+            }
+        } else {
+            WindowInsetsHelper.applySystemBarPadding(
+                root = binding.npRoot,
+                topView = binding.npTopBar,
+                bottomView = binding.npDeck,
+                applyHorizontalOnRoot = true
+            )
+        }
+        WindowInsetsHelper.useLightSystemBarIcons(this, lightIcons = false)
+
         // Stacked Spotify-proportioned gliding album sheet deck
         sheetAdapter = AlbumSheetAdapter(onTap = { service?.togglePlayPause() })
         binding.vpAlbumSheets.adapter = sheetAdapter
@@ -77,6 +128,16 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             }
         })
 
+        // Synced lyrics RecyclerView
+        lyricsAdapter = LyricsAdapter { line ->
+            if (line.timeMs >= 0L) {
+                service?.player?.seekTo(line.timeMs)
+            }
+        }
+        binding.rvLyrics.layoutManager = LinearLayoutManager(this)
+        binding.rvLyrics.adapter = lyricsAdapter
+
+        // Draggable queue RecyclerView
         queueAdapter = QueueAdapter(
             emptyList(), 0,
             onClick = { idx -> service?.jumpToQueueIndex(idx) },
@@ -97,19 +158,39 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
                 svc.moveQueueItem(from, to)
                 queueAdapter.moveItem(from, to, svc.queueIndex)
                 sheetAdapter.update(svc.queue)
+                updateNextSongPeek()
                 return true
             }
             override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {
                 service?.removeQueueItem(vh.bindingAdapterPosition)
                 refreshQueue()
+                updateNextSongPeek()
             }
         }).also { it.attachToRecyclerView(binding.rvQueue) }
 
         binding.btnNpCollapse.setOnClickListener { finish() }
         binding.btnNpEq.setOnClickListener { startActivity(Intent(this, EqualizerActivity::class.java)) }
+
+        binding.btnNpLyrics.setOnClickListener {
+            lyricsVisible = !lyricsVisible
+            if (lyricsVisible) queueVisible = false
+            binding.lyricsPanel.visibility = if (lyricsVisible) View.VISIBLE else View.GONE
+            binding.queuePanel.visibility = if (queueVisible) View.VISIBLE else View.GONE
+            binding.btnNpLyrics.imageTintList = ColorStateList.valueOf(if (lyricsVisible) currentAccentColor else Color.WHITE)
+            binding.btnNpQueue.imageTintList = ColorStateList.valueOf(if (queueVisible) currentAccentColor else Color.WHITE)
+            if (lyricsVisible) loadLyricsForCurrentTrack(force = false)
+        }
+        binding.btnLoadLyrics.setOnClickListener {
+            lyricsPicker.launch(arrayOf("text/*", "application/octet-stream"))
+        }
+
         binding.btnNpQueue.setOnClickListener {
             queueVisible = !queueVisible
+            if (queueVisible) lyricsVisible = false
             binding.queuePanel.visibility = if (queueVisible) View.VISIBLE else View.GONE
+            binding.lyricsPanel.visibility = if (lyricsVisible) View.VISIBLE else View.GONE
+            binding.btnNpQueue.imageTintList = ColorStateList.valueOf(if (queueVisible) currentAccentColor else Color.WHITE)
+            binding.btnNpLyrics.imageTintList = ColorStateList.valueOf(if (lyricsVisible) currentAccentColor else Color.WHITE)
             if (queueVisible) refreshQueue()
         }
         binding.btnNpMore.setOnClickListener {
@@ -123,9 +204,11 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         binding.btnQueueTrim.setOnClickListener {
             service?.trimQueueToCurrent()
             refreshQueue()
+            updateNextSongPeek()
             Toast.makeText(this, "Queue trimmed to current track", Toast.LENGTH_SHORT).show()
         }
 
+        binding.nextSongStrip.setOnClickListener { service?.skipNext() }
         binding.fabNpPlay.setOnClickListener { service?.togglePlayPause() }
         binding.btnNpPrev.setOnClickListener { service?.skipPrevious() }
         binding.btnNpNext.setOnClickListener { service?.skipNext() }
@@ -154,15 +237,11 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             override fun onStopTrackingTouch(sb: SeekBar?) {
                 userSeeking = false
                 val dur = service?.player?.duration?.takeIf { it > 0 } ?: service?.currentTrack()?.durationMs ?: 0L
-                service?.player?.seekTo(((sb?.progress ?: 0) / 1000.0 * dur).toLong())
+                val pos = ((sb?.progress ?: 0) / 1000.0 * dur).toLong()
+                service?.player?.seekTo(pos)
+                syncLyricsPosition(pos)
             }
         })
-
-        // Crisp white status & nav bar icons on dark tinted backdrop
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
     }
 
     override fun onStart() {
@@ -188,11 +267,13 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
 
     override fun onProgressUpdate(positionMs: Long, durationMs: Long) {
         runOnUiThread {
-            if (userSeeking) return@runOnUiThread
-            val pct = if (durationMs > 0) ((positionMs * 1000L) / durationMs).toInt().coerceIn(0, 1000) else 0
-            binding.npSeekBar.progress = pct
-            binding.tvNpElapsed.text = formatDuration(positionMs)
-            binding.tvNpDuration.text = formatDuration(durationMs)
+            if (!userSeeking) {
+                val pct = if (durationMs > 0) ((positionMs * 1000L) / durationMs).toInt().coerceIn(0, 1000) else 0
+                binding.npSeekBar.progress = pct
+                binding.tvNpElapsed.text = formatDuration(positionMs)
+                binding.tvNpDuration.text = formatDuration(durationMs)
+            }
+            if (lyricsVisible) syncLyricsPosition(positionMs)
         }
     }
 
@@ -213,16 +294,63 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         queueAdapter.update(svc.queue, svc.queueIndex)
     }
 
+    private fun updateNextSongPeek() {
+        val svc = service ?: return
+        if (svc.queue.size <= 1) {
+            binding.nextSongStrip.visibility = View.GONE
+            return
+        }
+        val nextIdx = (svc.queueIndex + 1) % svc.queue.size
+        val nextTrack = svc.queue[nextIdx]
+        binding.nextSongStrip.visibility = View.VISIBLE
+        binding.tvNextPeek.text = "Up next · ${nextTrack.title} — ${nextTrack.artist}"
+        ArtworkLoader.loadInto(binding.ivNextMini, nextTrack.artUri, nextTrack.fallbackArtRes, maxDimPx = 128)
+        ArtworkLoader.loadInto(binding.ivNextBgArt, nextTrack.artUri, nextTrack.fallbackArtRes, maxDimPx = 320)
+    }
+
+    private fun loadLyricsForCurrentTrack(force: Boolean) {
+        val svc = service ?: return
+        val t = svc.currentTrack() ?: return
+        if (!force && currentLyricsTrackId == t.id) return
+        currentLyricsTrackId = t.id
+        val parsed = LyricsParser.loadForTrack(this, t)
+        currentLyrics = parsed
+        if (parsed == null || parsed.lines.isEmpty()) {
+            binding.rvLyrics.visibility = View.GONE
+            binding.tvLyricsEmpty.visibility = View.VISIBLE
+            binding.tvLyricsSource.text = "No lyrics attached"
+        } else {
+            binding.tvLyricsEmpty.visibility = View.GONE
+            binding.rvLyrics.visibility = View.VISIBLE
+            binding.tvLyricsSource.text = if (parsed.isSynced) {
+                "${parsed.sourceLabel} · Tap line to seek"
+            } else parsed.sourceLabel
+            val idx = LyricsParser.activeLineIndex(parsed, svc.player.currentPosition.coerceAtLeast(0L))
+            lyricsAdapter.setData(parsed.lines, parsed.isSynced, idx, currentAccentColor)
+            if (idx >= 0) binding.rvLyrics.scrollToPosition(idx)
+        }
+    }
+
+    private fun syncLyricsPosition(positionMs: Long) {
+        val parsed = currentLyrics ?: return
+        if (!parsed.isSynced) return
+        val idx = LyricsParser.activeLineIndex(parsed, positionMs)
+        if (lyricsAdapter.setActive(idx) && idx in parsed.lines.indices) {
+            binding.rvLyrics.smoothScrollToPosition(idx)
+        }
+    }
+
     private fun animateColors(targetTop: Int, targetDeck: Int) {
-        val startTop = (binding.npTopBar.background as? ColorDrawable)?.color ?: currentTopColor
+        val startTop = (binding.npRoot.background as? ColorDrawable)?.color ?: currentTopColor
         val startDeck = (binding.npDeck.background as? ColorDrawable)?.color ?: currentDeckColor
         currentTopColor = targetTop
         currentDeckColor = targetDeck
+        val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         ValueAnimator.ofArgb(startTop, targetTop).apply {
             duration = 420L
             addUpdateListener { anim ->
                 val col = anim.animatedValue as Int
-                binding.npTopBar.setBackgroundColor(col)
+                if (!isLand) binding.npTopBar.setBackgroundColor(col)
                 binding.npRoot.setBackgroundColor(col)
                 @Suppress("DEPRECATION")
                 window.statusBarColor = col
@@ -253,8 +381,11 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         if (binding.vpAlbumSheets.currentItem != svc.queueIndex && svc.queueIndex in svc.queue.indices) {
             ignoringPageCallback = true
             binding.vpAlbumSheets.setCurrentItem(svc.queueIndex, true)
-            binding.vpAlbumSheets.postDelayed({ ignoringPageCallback = false }, 220L)
+            binding.vpAlbumSheets.postDelayed({ ignoringPageCallback = false }, 260L)
         }
+
+        updateNextSongPeek()
+        if (lyricsVisible || currentLyricsTrackId != t.id) loadLyricsForCurrentTrack(force = false)
 
         val rating = PlayMusicApp.instance.repository.getRating(t.id)
         binding.btnNpThumbUp.setImageResource(if (rating == 1) R.drawable.ic_thumb_up else R.drawable.ic_thumb_up_outline)
@@ -266,6 +397,7 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
 
         if (PlayMusicApp.instance.db.dynamicTintEnabled) {
             ArtworkLoader.extractPalette(this, t.artUri, t.fallbackArtRes) { pal ->
+                currentAccentColor = pal.accentColor
                 animateColors(pal.topBarColor, pal.deckColor)
                 binding.fabNpPlay.backgroundTintList = ColorStateList.valueOf(pal.accentColor)
                 binding.fabNpPlay.imageTintList = ColorStateList.valueOf(pal.onAccentColor)
@@ -275,9 +407,12 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
                 binding.btnNpThumbDown.imageTintList = ColorStateList.valueOf(if (rating == -1) pal.accentColor else Color.WHITE)
                 binding.btnNpShuffle.imageTintList = ColorStateList.valueOf(if (svc.player.shuffleModeEnabled) pal.accentColor else Color.WHITE)
                 binding.btnNpRepeat.imageTintList = ColorStateList.valueOf(if (svc.player.repeatMode != Player.REPEAT_MODE_OFF) pal.accentColor else Color.WHITE)
+                binding.btnNpLyrics.imageTintList = ColorStateList.valueOf(if (lyricsVisible) pal.accentColor else Color.WHITE)
+                binding.btnNpQueue.imageTintList = ColorStateList.valueOf(if (queueVisible) pal.accentColor else Color.WHITE)
             }
         } else {
             val orange = Color.parseColor("#FF5722")
+            currentAccentColor = orange
             animateColors(Color.parseColor("#18181B"), Color.parseColor("#211B18"))
             binding.fabNpPlay.backgroundTintList = ColorStateList.valueOf(orange)
             binding.npSeekBar.progressTintList = ColorStateList.valueOf(orange)

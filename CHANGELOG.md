@@ -4,8 +4,20 @@ All notable changes to **PLAY** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows `v6.3.x`.
 
 ## [Unreleased]
-- Repository documentation overhaul (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE`, issue/PR templates).
-- Automated CI step (`.github/scripts/update_docs.py`) that updates `README.md` with the latest APK link, file size, SHA-256 checksum, and full Versions & Downloads table on every release tag push.
+
+## [v6.3.3] — 2026-12-28
+### Added
+- **Dedicated Landscape Now Playing layout** (`layout-land/activity_now_playing.xml`): side-by-side layout with a huge full-height gliding album-sheet deck on the left and a compact slim play bar (`48dp` Play FAB) on the right.
+- **Offline Synced & Embedded Lyrics** (`LyricsParser.kt`, `LyricsAdapter.kt`):
+  - Loads embedded ID3v2 `USLT` lyrics from local MP3s, sidecar `.lrc` / `.txt` files, user-attached `.lrc` / `.txt` files (`Load .LRC` button, persisted offline), and built-in synced demo lyrics.
+  - Glowing active-line highlight, auto-scroll, and tap-to-seek on any timestamped line.
+- **Next Song Background Peek**: Softly dimmed backdrop artwork of the next track behind the gliding deck + tappable **`Up next · <Song> — <Artist>`** peek strip right above the seekbar.
+
+### Fixed
+- **Edge-to-edge / Status & Notification Bar Safe Fitting** (`WindowInsetsHelper.kt`): Proper `systemBars() | displayCutout()` padding applied across `MainActivity`, `NowPlayingActivity` (portrait & landscape), `DetailActivity`, and `EqualizerActivity`, plus dynamic bottom inset clearance for `miniPlayer`, list host, and FAB so nothing ever merges with the notification bar or gesture bar on Android 7–15/16.
+- Refined portrait Now Playing proportions (`56dp` Play FAB, tighter deck padding) so album art sheets are noticeably larger.
+- Enhanced `GlidingSheetPageTransformer` easing curve and background sheet visibility for even smoother transitions.
+- Added repository documentation overhaul (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE`, issue/PR templates, and `.github/scripts/update_docs.py` auto-updater).
 
 ## [v6.3.2] — 2026-12-28
 **APK:** [`PLAY-v6.3.2-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.2/PLAY-v6.3.2-debug.apk) (`9.94 MB`) · **SHA-256:** `1094ef5fc57a074ba40456dd3011f7df83b61ffbc004b71573cd588a86bc3079`

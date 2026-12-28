@@ -35,8 +35,8 @@ class AlbumSheetAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val ctx = parent.context
         val d = ctx.resources.displayMetrics.density
-        val padH = (20 * d).toInt()
-        val padV = (16 * d).toInt()
+        val padH = (16 * d).toInt()
+        val padV = (10 * d).toInt()
 
         val root = FrameLayout(ctx).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -54,10 +54,10 @@ class AlbumSheetAdapter(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER
             )
-            radius = 12f * d
-            cardElevation = 14f * d
+            radius = 14f * d
+            cardElevation = 16f * d
             useCompatPadding = false
-            setCardBackgroundColor(0xFF1C1C20.toInt())
+            setCardBackgroundColor(0xFF1A1A1E.toInt())
             setOnClickListener { onTap() }
         }
 
@@ -83,48 +83,49 @@ class AlbumSheetAdapter(
 }
 
 /**
- * Custom ViewPager2 PageTransformer blending Spotify's modern stacked deck proportions
- * with a tactile "gliding sheet after sheet" transition:
- * - Outgoing sheet glides cleanly off the stack with subtle tilt & high elevation.
- * - Incoming sheets rest right behind in a scaled stack and rise forward smoothly.
+ * Ultra-smooth gliding sheet-after-sheet PageTransformer:
+ * - Outgoing sleeve glides smoothly off with gentle tilt & depth shadow.
+ * - Next 2 queued sleeves clearly peek behind in a layered Spotify-style stack
+ *   and rise forward smoothly with fluid cubic easing.
  */
 class GlidingSheetPageTransformer : ViewPager2.PageTransformer {
     override fun transformPage(page: View, position: Float) {
         val width = page.width.toFloat().coerceAtLeast(1f)
+        val d = page.resources.displayMetrics.density
         when {
             position < -1f -> {
                 page.alpha = 0f
                 page.translationX = 0f
             }
             position <= 0f -> {
-                // Outgoing active sleeve gliding off to the left with slight wrist tilt
-                page.alpha = (1f + position * 0.28f).coerceIn(0f, 1f)
-                page.translationX = position * width * 1.02f
-                page.translationY = -position * 14f
-                page.translationZ = 24f
-                val s = 1f + position * 0.03f
+                val p = abs(position)
+                // Smooth cubic ease-out for silky sleeve exit
+                val eased = 1f - (1f - p) * (1f - p)
+                page.alpha = (1f - eased * 0.30f).coerceIn(0f, 1f)
+                page.translationX = position * width * 1.04f
+                page.translationY = p * 8f * d
+                page.translationZ = 28f * d
+                val s = 1f - eased * 0.04f
                 page.scaleX = s
                 page.scaleY = s
-                page.rotation = position * 6.0f
+                page.rotation = position * 5.2f
                 page.pivotX = width * 0.5f
-                page.pivotY = page.height * 0.90f
+                page.pivotY = page.height * 0.92f
             }
-            position <= 2f -> {
-                // Stacked sheets waiting right behind, gliding smoothly up to center stage
-                val clamped = position.coerceAtMost(2f)
-                val d = page.resources.displayMetrics.density
-                page.alpha = (0.42f + (1f - clamped * 0.34f)).coerceIn(0.28f, 1f)
-                page.translationX = -position * width + clamped * 20f * d
-                page.translationY = -clamped * 10f * d
-                page.translationZ = 16f - clamped * 6f
-                val scale = (1f - clamped * 0.065f).coerceIn(0.84f, 1f)
+            position <= 2.2f -> {
+                val clamped = position.coerceAtMost(2.2f)
+                // Layered next sleeves visibly peeking from the right/top edge
+                page.alpha = (1f - clamped * 0.26f).coerceIn(0.32f, 1f)
+                page.translationX = -position * width + clamped * 26f * d
+                page.translationY = -clamped * 7f * d
+                page.translationZ = (20f - clamped * 7f) * d
+                val scale = (1f - clamped * 0.075f).coerceIn(0.82f, 1f)
                 page.scaleX = scale
                 page.scaleY = scale
-                page.rotation = clamped * 1.6f
+                page.rotation = clamped * 1.8f
                 page.pivotX = width * 0.5f
                 page.pivotY = page.height * 0.5f
-                // Keep subtle depth dim for background cards
-                if (abs(position) < 0.01f) {
+                if (abs(position) < 0.008f) {
                     page.alpha = 1f
                     page.rotation = 0f
                     page.translationY = 0f

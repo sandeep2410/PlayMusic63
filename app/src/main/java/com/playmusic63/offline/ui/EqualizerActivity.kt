@@ -44,6 +44,13 @@ class EqualizerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityEqualizerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowInsetsHelper.applySystemBarPadding(
+            root = binding.root,
+            topView = binding.eqToolbar,
+            bottomView = binding.bandsContainer,
+            applyHorizontalOnRoot = true
+        )
+        WindowInsetsHelper.useLightSystemBarIcons(this, lightIcons = false)
         binding.eqToolbar.setNavigationOnClickListener { finish() }
 
         settings = PlayMusicApp.instance.db.eqSettings
