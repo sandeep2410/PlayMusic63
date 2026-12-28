@@ -6,6 +6,7 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,12 +28,29 @@ jobs:
           gradle-version: 8.8
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
-      - name: Prepare Release APK
+      - name: Verify APK & Prepare Release Artifact
+        id: apk
         run: |
+          SRC="app/build/outputs/apk/debug/app-debug.apk"
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk "PLAY-${GITHUB_REF_NAME}-debug.apk"
+            OUT="PLAY-${GITHUB_REF_NAME}-debug.apk"
           else
-            cp app/build/outputs/apk/debug/app-debug.apk "PLAY-debug.apk"
+            OUT="PLAY-debug.apk"
+          fi
+          cp "$SRC" "$OUT"
+          SHA=$(sha256sum "$OUT" | awk '{print $1}')
+          SIZE_MB=$(python3 -c "import os; print(f'{os.path.getsize(\"$OUT\")/1048576:.2f} MB')")
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "size_mb=$SIZE_MB" >> "$GITHUB_OUTPUT"
+          # Ensure zero INTERNET permission invariant
+          AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)
+          if [ -n "$AAPT" ]; then
+            if "$AAPT" dump badging "$OUT" | grep -q "android.permission.INTERNET"; then
+              echo "ERROR: INTERNET permission detected!" >&2
+              exit 1
+            fi
+            echo "Verified: zero INTERNET permission."
           fi
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -42,7 +62,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="PLAY-${GITHUB_REF_NAME}-debug.apk"
-          SHA=$(sha256sum "$APK" | awk '{print $1}')
-          NOTES="PLAY — installable offline Android music player (Dark Mode + Spotify-proportioned gliding album sheet deck, custom PLAY icon, live notification bar artwork & tinting, and device-adaptive 5-band Equalizer). Package: com.playmusic63.offline | Zero INTERNET permission | SHA-256: ${SHA}"
-          gh release create "$GITHUB_REF_NAME" "$APK" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"
+          APK="${{ steps.apk.outputs.file }}"
+          SHA="${{ steps.apk.outputs.sha256 }}"
+          SIZE_MB="${{ steps.apk.outputs.size_mb }}"
+          NOTES="PLAY — installable 100% offline Android music player (Dark Mode + Spotify-proportioned gliding album sheet deck, custom PLAY icon, live notification bar artwork & tinting, and device-adaptive 5-band Equalizer). Package: com.playmusic63.offline | Size: ${SIZE_MB} | Zero INTERNET permission | SHA-256: ${SHA}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"
+          fi
+      - name: Auto-update README versions & APK links
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          python3 .github/scripts/update_docs.py
+          if ! git diff --quiet README.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md
+            git commit -m "docs: auto-update README APK links & versions for ${GITHUB_REF_NAME} [skip ci]"
+            git push origin main
+          fi
