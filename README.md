@@ -1,4 +1,4 @@
-# Play Music 6.3 — Offline Dark Mode Player
+# Play — Offline Dark Mode Music Player
 
 A completely offline, ad-free Android music player modeled after **Google Play Music v6.3** (2016 Material Design) in **Dark Mode** with **dynamic Palette album-art tinting on Now Playing**, built in Kotlin with Media3 ExoPlayer.
 

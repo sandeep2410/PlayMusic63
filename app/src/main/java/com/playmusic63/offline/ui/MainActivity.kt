@@ -257,7 +257,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             "library" -> "My Library"
             "mixes" -> "Offline Mixes"
             "settings" -> "Settings"
-            else -> "Play Music"
+            else -> "Play"
         }
 
         when (currentScreen) {
@@ -528,7 +528,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             setOnClickListener { importPicker.launch(arrayOf("audio/*")) }
         }
         val aboutRow = TextView(this).apply {
-            text = "Play Music v6.3 Offline Replica · Zero internet permission · Zero ads"
+            text = "Play · Offline v6.3 UI · Zero internet permission · Zero ads"
             setTextColor(Color.parseColor("#A9A9B2")); textSize = 12.5f
             setPadding(dp(16), dp(18), dp(16), dp(14))
         }
