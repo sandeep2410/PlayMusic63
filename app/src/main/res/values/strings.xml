@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">PLAY</string>
     <string name="drawer_subtitle">Offline Library + Live Radio</string>
+    <string name="created_by">Created by Sai sandeep Dinakari</string>
     <string name="nav_listen_now">Listen Now</string>
     <string name="nav_recents">Recents</string>
     <string name="nav_library">My Library</string>

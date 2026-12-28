@@ -946,7 +946,8 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
 
         addSectionHeader("About")
-        addSettingRow("PLAY v6.4.0", "Offline local library + free Live Internet Radio (Radio Browser) · Zero ads, zero tracking") {}
+        addSettingRow("PLAY v6.4.1", "Offline local library + free Live Internet Radio (Radio Browser) · Zero ads, zero tracking") {}
+        addSettingRow("Creator", "Sai sandeep Dinakari", accentText = true) {}
     }
 
     override fun onStart() {

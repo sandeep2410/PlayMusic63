@@ -2,14 +2,15 @@
   <img src="assets/play-logo.png" alt="PLAY Logo" width="120" height="120" />
 
   <h1>PLAY</h1>
-  <p><strong>100% Offline, Ad-Free Android Music Player</strong></p>
-  <p>Google Play Music 6.3 dark-mode library meets a Spotify-proportioned gliding album-sheet deck, dynamic album-art tinting, live notification bar artwork, and a device-adaptive 5-band Equalizer.</p>
+  <p><strong>Offline-First, Ad-Free Android Music Player + Live Internet Radio</strong></p>
+  <p>Google Play Music 6.3 dark-mode library meets a Spotify-proportioned gliding album-sheet deck, synced lyrics, landscape mode, device-adaptive 5-band Equalizer, and ad-free Live Internet Radio.</p>
+  <p>Created by <strong>Sai sandeep Dinakari</strong></p>
 
   <p>
     <a href="https://github.com/sandeep2410/PlayMusic63/releases/latest"><img src="https://img.shields.io/github/v/release/sandeep2410/PlayMusic63?color=FF5722&label=Latest%20Release" alt="Latest Release" /></a>
     <a href="https://github.com/sandeep2410/PlayMusic63/actions/workflows/android-ci.yml"><img src="https://github.com/sandeep2410/PlayMusic63/actions/workflows/android-ci.yml/badge.svg" alt="Android CI" /></a>
     <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%E2%80%9335)-3DDC84?logo=android&logoColor=white" alt="Android API 24+" />
-    <img src="https://img.shields.io/badge/Internet%20Permission-None%20(100%25%20Offline)-1E1E21" alt="100% Offline" />
+    <img src="https://img.shields.io/badge/Offline%20Library%20%2B%20Live%20Radio-Zero%20Ads-1E1E21" alt="Offline Library + Live Radio" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   </p>
 
@@ -144,13 +145,14 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 Every version tag push automatically builds the APK, verifies it with `apksigner` / `aapt2`, creates the GitHub Release with the APK attached, **and updates the Download Latest APK box and Versions table in `README.md`**:
 
 ```bash
-git tag v6.4.0
-git push origin v6.4.0
+git tag v6.4.1
+git push origin v6.4.1
 ```
 
 ---
 
 ## Contributing & License
 
+Created by **Sai sandeep Dinakari**.
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 Released under the [MIT License](LICENSE).

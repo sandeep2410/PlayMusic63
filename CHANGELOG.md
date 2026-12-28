@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.4.1] — 2026-12-28
+### Added
+- Added creator credit (**Sai sandeep Dinakari**) inside the app (navigation drawer header & **Settings → About**), `LICENSE`, `README.md`, and release notes.
+
 ## [v6.4.0] — 2026-12-28
 ### Added
 - **Live Internet Radio (`Radio Browser` API)** (`RadioBrowserClient.kt`, `MainActivity.kt`, `NowPlayingActivity.kt`, `media3-exoplayer-hls`):
