@@ -30,12 +30,12 @@
 <!-- LATEST_DOWNLOAD_START -->
 ## Download Latest APK
 
-> **PLAY `v6.3.4`** · Released `2026-12-28` · `9.96 MB` · **Zero `INTERNET` permission**
+> **PLAY `v6.4.0`** · Released `2026-12-28` · `10.07 MB` · **Offline Library + Live Radio · Zero Ads**
 
-- **Direct APK Download:** [`PLAY-v6.3.4-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.4/PLAY-v6.3.4-debug.apk)
-- **Release Page:** [github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.4](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.4)
+- **Direct APK Download:** [`PLAY-v6.4.0-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.4.0/PLAY-v6.4.0-debug.apk)
+- **Release Page:** [github.com/sandeep2410/PlayMusic63/releases/tag/v6.4.0](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.4.0)
 - **Package ID:** `com.playmusic63.offline` (`minSdk 24` / `targetSdk 35`)
-- **SHA-256:** `d166d8e8c3bbbd06e96ea1a5e9581d88d28ed5f3b21d1916edcce734df3afad2`
+- **SHA-256:** `46b301e7266f85de68be324c2aa65b8caebd9cb59d7671624064f2676509fa50`
 <!-- LATEST_DOWNLOAD_END -->
 
 ### Install on Android
@@ -52,7 +52,8 @@ This table is **automatically updated by GitHub Actions on every release tag (`v
 <!-- RELEASES_TABLE_START -->
 | Version | Date | APK File | Size | SHA-256 (Prefix) | Release Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`v6.3.4`** *(Latest)* | `2026-12-28` | [`PLAY-v6.3.4-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.4/PLAY-v6.3.4-debug.apk) | `9.96 MB` | `d166d8e8c3bbbd06…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.4) |
+| **`v6.4.0`** *(Latest)* | `2026-12-28` | [`PLAY-v6.4.0-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.4.0/PLAY-v6.4.0-debug.apk) | `10.07 MB` | `46b301e7266f85de…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.4.0) |
+| **`v6.3.4`** | `2026-12-28` | [`PLAY-v6.3.4-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.4/PLAY-v6.3.4-debug.apk) | `9.96 MB` | `d166d8e8c3bbbd06…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.4) |
 | **`v6.3.3`** | `2026-12-28` | [`PLAY-v6.3.3-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.3/PLAY-v6.3.3-debug.apk) | `9.96 MB` | `e9a8d8c612149166…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.3) |
 | **`v6.3.2`** | `2026-12-28` | [`PLAY-v6.3.2-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.2/PLAY-v6.3.2-debug.apk) | `9.94 MB` | `1094ef5fc57a074b…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.2) |
 | **`v6.3.1`** | `2026-12-28` | [`PlayMusic63-v6.3.1-debug.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.3.1/PlayMusic63-v6.3.1-debug.apk) | `9.47 MB` | `116273f09af16e42…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.3.1) |
