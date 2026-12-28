@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item android:id="@+id/nav_listen_now" android:icon="@drawable/ic_headset" android:title="@string/nav_listen_now" />
+        <item android:id="@+id/nav_recents" android:icon="@drawable/ic_clock" android:title="@string/nav_recents" />
+        <item android:id="@+id/nav_library" android:icon="@drawable/ic_library" android:title="@string/nav_library" />
+        <item android:id="@+id/nav_mixes" android:icon="@drawable/ic_radio" android:title="@string/nav_mixes" />
+    </group>
+    <item android:title="Audio &amp; Local Files">
+        <menu>
+            <item android:id="@+id/nav_import" android:icon="@drawable/ic_folder" android:title="@string/nav_import" />
+            <item android:id="@+id/nav_equalizer" android:icon="@drawable/ic_equalizer" android:title="@string/nav_equalizer" />
+            <item android:id="@+id/nav_sleep_timer" android:icon="@drawable/ic_timer" android:title="@string/nav_sleep_timer" />
+            <item android:id="@+id/nav_settings" android:icon="@drawable/ic_settings" android:title="@string/nav_settings" />
+        </menu>
+    </item>
+</menu>

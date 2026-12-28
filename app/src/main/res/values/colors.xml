@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gpm_orange">#FF5722</color>
+    <color name="gpm_orange_dark">#E64A19</color>
+    <color name="gpm_orange_deep">#EF6C00</color>
+    <color name="gpm_orange_light">#FF7043</color>
+    <color name="gpm_orange_tint">#29FF5722</color>
+
+    <color name="bg_window">#121212</color>
+    <color name="bg_appbar">#1D1D20</color>
+    <color name="bg_status">#141416</color>
+    <color name="bg_drawer">#18181B</color>
+    <color name="bg_card">#1E1E21</color>
+    <color name="bg_elevated">#252529</color>
+    <color name="bg_sheet">#202024</color>
+    <color name="bg_mini_player">#232327</color>
+    <color name="bg_np_default">#161618</color>
+    <color name="bg_np_deck_default">#211B18</color>
+    <color name="divider">#2F2F35</color>
+
+    <color name="text_primary">#F3F3F5</color>
+    <color name="text_secondary">#A9A9B2</color>
+    <color name="text_muted">#76767F</color>
+    <color name="white">#FFFFFF</color>
+    <color name="danger">#EF9A9A</color>
+</resources>

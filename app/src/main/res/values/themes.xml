@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PlayMusic63" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/gpm_orange</item>
+        <item name="colorPrimaryVariant">@color/gpm_orange_dark</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/gpm_orange</item>
+        <item name="colorSecondaryVariant">@color/gpm_orange_deep</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="android:windowBackground">@color/bg_window</item>
+        <item name="android:statusBarColor">@color/bg_status</item>
+        <item name="android:navigationBarColor">@color/bg_mini_player</item>
+        <item name="colorSurface">@color/bg_card</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+    </style>
+
+    <style name="Theme.PlayMusic63.NowPlaying" parent="Theme.PlayMusic63">
+        <item name="android:windowBackground">@color/bg_np_default</item>
+        <item name="android:statusBarColor">@color/bg_np_default</item>
+        <item name="android:navigationBarColor">@color/bg_np_deck_default</item>
+    </style>
+
+    <style name="GpmTabText" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="textAllCaps">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>
