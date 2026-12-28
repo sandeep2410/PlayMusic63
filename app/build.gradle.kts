@@ -11,8 +11,8 @@ android {
         applicationId = "com.playmusic63.offline"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "6.3.3-offline"
+        versionCode = 3
+        versionName = "6.3.4-offline"
     }
 
     buildTypes {

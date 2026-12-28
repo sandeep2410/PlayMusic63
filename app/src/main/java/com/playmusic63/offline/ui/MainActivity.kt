@@ -551,6 +551,18 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             setOnClickListener { importPicker.launch(arrayOf("audio/*")) }
         }
+        val batteryRow = TextView(this).apply {
+            text = "Keep Playing in Background (Battery Settings)"
+            setTextColor(Color.parseColor("#FF7043")); textSize = 14.5f
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener {
+                runCatching {
+                    startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }.onFailure {
+                    Toast.makeText(this@MainActivity, "Open App Info → Battery → Unrestricted", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         val aboutRow = TextView(this).apply {
             text = "PLAY · Offline v6.3 UI · Zero internet permission · Zero ads"
             setTextColor(Color.parseColor("#A9A9B2")); textSize = 12.5f
@@ -558,13 +570,14 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
         binding.pageContainer.addView(eqRow)
         binding.pageContainer.addView(importRow)
+        binding.pageContainer.addView(batteryRow)
         binding.pageContainer.addView(aboutRow)
     }
 
     override fun onStart() {
         super.onStart()
         val intent = Intent(this, PlaybackService::class.java).apply { action = PlaybackService.ACTION_LOCAL_BIND }
-        startService(Intent(this, PlaybackService::class.java))
+        runCatching { startService(Intent(this, PlaybackService::class.java)) }
         bindService(intent, conn, Context.BIND_AUTO_CREATE)
     }
 

@@ -1,21 +1,33 @@
 package com.playmusic63.offline.audio
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Binder
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.playmusic63.offline.PlayMusicApp
+import com.playmusic63.offline.R
 import com.playmusic63.offline.data.EqSettings
 import com.playmusic63.offline.data.Track
 import com.playmusic63.offline.ui.NowPlayingActivity
@@ -40,6 +52,7 @@ class PlaybackService : MediaSessionService() {
     lateinit var player: ExoPlayer
         private set
     private var mediaSession: MediaSession? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     val queue = mutableListOf<Track>()
     var queueIndex: Int = 0
@@ -79,15 +92,24 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        ensureNotificationChannel()
+
         val attrs = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        // WAKE_MODE_LOCAL keeps CPU awake during screen-off / power button / 30s timeout!
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(attrs, true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PLAY::PlaybackWakeLock").apply {
+            setReferenceCounted(false)
+        }
 
         val launchIntent = PendingIntent.getActivity(
             this, 0,
@@ -95,18 +117,20 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        mediaSession = MediaSession.Builder(this, player)
+        val session = MediaSession.Builder(this, player)
             .setSessionActivity(launchIntent)
             .build()
+        mediaSession = session
+        addSession(session)
 
         setMediaNotificationProvider(
-            androidx.media3.session.DefaultMediaNotificationProvider.Builder(this)
-                .setNotificationId(1001)
-                .setChannelId("playmusic63_playback")
-                .setChannelName(com.playmusic63.offline.R.string.app_name)
+            DefaultMediaNotificationProvider.Builder(this)
+                .setNotificationId(NOTIFICATION_ID)
+                .setChannelId(CHANNEL_ID)
+                .setChannelName(R.string.app_name)
                 .build()
                 .apply {
-                    setSmallIcon(com.playmusic63.offline.R.drawable.ic_headset)
+                    setSmallIcon(R.drawable.ic_headset)
                 }
         )
 
@@ -120,19 +144,45 @@ class PlaybackService : MediaSessionService() {
                 currentTrack()?.let {
                     PlayMusicApp.instance.repository.recordPlay(it)
                 }
+                if (player.playWhenReady) {
+                    acquireWakeLock()
+                    promoteToForeground()
+                }
                 notifyListeners()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
-                    effectsManager.attachToSession(player.audioSessionId, PlayMusicApp.instance.db.eqSettings)
+                    acquireWakeLock()
+                    promoteToForeground()
+                    if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
+                        effectsManager.attachToSession(player.audioSessionId, PlayMusicApp.instance.db.eqSettings)
+                    }
+                } else {
+                    releaseWakeLock()
                 }
                 notifyListeners()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
-                    effectsManager.attachToSession(player.audioSessionId, PlayMusicApp.instance.db.eqSettings)
+                    if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
+                        effectsManager.attachToSession(player.audioSessionId, PlayMusicApp.instance.db.eqSettings)
+                    }
+                } else if (playbackState == Player.STATE_ENDED) {
+                    releaseWakeLock()
+                }
+                notifyListeners()
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                // Avoid stopping the whole queue silently on a corrupt file
+                if (player.hasNextMediaItem()) {
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                    player.play()
+                } else {
+                    releaseWakeLock()
                 }
                 notifyListeners()
             }
@@ -153,6 +203,95 @@ class PlaybackService : MediaSessionService() {
         mainHandler.post(tickRunnable)
     }
 
+    private var isServiceStarted = false
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        isServiceStarted = true
+        if (player.playWhenReady || player.isPlaying) {
+            acquireWakeLock()
+            promoteToForeground(callStartService = false)
+        }
+        return START_STICKY
+    }
+
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "PLAY Playback",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Ongoing offline music playback controls"
+                    setShowBadge(false)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+                nm.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    private fun promoteToForeground(callStartService: Boolean = true) {
+        if (callStartService && !isServiceStarted) {
+            isServiceStarted = true
+            runCatching {
+                // Ensure service is explicitly "started" so unbindService() on screen-off never stops it
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, PlaybackService::class.java)
+                )
+            }
+        }
+        runCatching {
+            val track = currentTrack()
+            val launchIntent = PendingIntent.getActivity(
+                this, 0,
+                Intent(this, NowPlayingActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val fallbackNotif = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_headset)
+                .setContentTitle(track?.title ?: "PLAY")
+                .setContentText(track?.let { "${it.artist} — ${it.album}" } ?: "Playing offline audio")
+                .setContentIntent(launchIntent)
+                .setOngoing(true)
+                .setSilent(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else {
+                0
+            }
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, fallbackNotif, fgsType)
+        }
+    }
+
+    private fun acquireWakeLock() {
+        runCatching {
+            wakeLock?.let { wl ->
+                if (!wl.isHeld) {
+                    // 4-hour safety timeout, renewed on every track change
+                    wl.acquire(4 * 60 * 60 * 1000L)
+                }
+            }
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching {
+            wakeLock?.let { wl ->
+                if (wl.isHeld) wl.release()
+            }
+        }
+    }
+
     private val artworkBytesCache = HashMap<String, ByteArray>()
 
     private fun Track.resolveArtworkBytes(): ByteArray? {
@@ -164,7 +303,7 @@ class PlaybackService : MediaSessionService() {
                     android.graphics.BitmapFactory.decodeStream(stream)
                 }
             } else {
-                val res = if (fallbackArtRes != 0) fallbackArtRes else com.playmusic63.offline.R.drawable.cover_midnight
+                val res = if (fallbackArtRes != 0) fallbackArtRes else R.drawable.cover_midnight
                 android.graphics.BitmapFactory.decodeResource(resources, res)
             }
         }.getOrNull() ?: return null
@@ -198,7 +337,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep playing in the background when user swipes away recents while music is playing!
         if (!player.playWhenReady || player.mediaItemCount == 0) {
+            releaseWakeLock()
             stopSelf()
         }
     }
@@ -206,7 +347,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onBind(intent: Intent?): IBinder? {
-        return if (intent?.action == "com.playmusic63.offline.LOCAL_BIND") binder
+        return if (intent?.action == ACTION_LOCAL_BIND) binder
         else super.onBind(intent)
     }
 
@@ -238,6 +379,8 @@ class PlaybackService : MediaSessionService() {
         player.setMediaItems(tracks.map { it.toMediaItem() }, queueIndex, 0L)
         player.prepare()
         if (autoPlay) {
+            acquireWakeLock()
+            promoteToForeground()
             player.play()
             currentTrack()?.let { PlayMusicApp.instance.repository.recordPlay(it) }
         }
@@ -245,7 +388,13 @@ class PlaybackService : MediaSessionService() {
     }
 
     fun togglePlayPause() {
-        if (player.isPlaying) player.pause() else player.play()
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            acquireWakeLock()
+            promoteToForeground()
+            player.play()
+        }
     }
 
     fun skipNext() {
@@ -262,6 +411,8 @@ class PlaybackService : MediaSessionService() {
     fun jumpToQueueIndex(index: Int) {
         if (index in queue.indices) {
             queueIndex = index
+            acquireWakeLock()
+            promoteToForeground()
             player.seekTo(index, 0L)
             player.play()
             notifyListeners()
@@ -346,7 +497,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        isServiceStarted = false
         mainHandler.removeCallbacks(tickRunnable)
+        releaseWakeLock()
         effectsManager.release()
         mediaSession?.release()
         player.release()
@@ -355,5 +508,7 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val ACTION_LOCAL_BIND = "com.playmusic63.offline.LOCAL_BIND"
+        private const val CHANNEL_ID = "playmusic63_playback"
+        private const val NOTIFICATION_ID = 1001
     }
 }

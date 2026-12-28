@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.3.4] — 2026-12-28
+### Fixed
+- **Background playback & 30-second / power-button stop bug** (`PlaybackService.kt`, `AndroidManifest.xml`):
+  - Added `ExoPlayer.Builder.setWakeMode(C.WAKE_MODE_LOCAL)` plus a backup `PARTIAL_WAKE_LOCK` while playing so pressing the power button or hitting Android's 30-second screen timeout no longer pauses or kills playback.
+  - Explicitly promoted `PlaybackService` via `startForegroundService()` + `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)` with a guaranteed `IMPORTANCE_LOW` notification channel (`playmusic63_playback`), `addSession()`, `START_STICKY`, and `android:stopWithTask="false"`.
+  - Guarded `AudioEffectsManager` attachment against unset `audioSessionId` and added `onPlayerError` auto-skip so a corrupt local file never halts the entire queue.
+- Added **Keep Playing in Background (Battery Settings)** shortcut in Settings to exempt **PLAY** on OEM devices with aggressive battery killers (Xiaomi, Samsung, OnePlus, Vivo, Oppo, Realme).
+
 ## [v6.3.3] — 2026-12-28
 ### Added
 - **Dedicated Landscape Now Playing layout** (`layout-land/activity_now_playing.xml`): side-by-side layout with a huge full-height gliding album-sheet deck on the left and a compact slim play bar (`48dp` Play FAB) on the right.
