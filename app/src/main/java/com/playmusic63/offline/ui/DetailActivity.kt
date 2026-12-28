@@ -75,6 +75,11 @@ class DetailActivity : AppCompatActivity() {
                 titleText = g.name; sub = "Genre · ${g.tracks.size} songs"
                 artUri = g.artUri; fallbackRes = g.fallbackArtRes; tracks = g.tracks
             }
+            "folder" -> {
+                val f = repo.getFolders().find { it.name == itemId } ?: return finish()
+                titleText = f.name; sub = "Folder · ${f.tracks.size} songs"
+                artUri = f.artUri; fallbackRes = f.fallbackArtRes; tracks = f.tracks
+            }
             "auto" -> {
                 val ap = repo.getAutoPlaylists().find { it.id == itemId } ?: return finish()
                 titleText = ap.name; sub = "Auto-playlist · ${ap.trackIds.size} songs"

@@ -65,27 +65,27 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ## Features
 
 ### Interface & Experience
-- **Google Play Music 6.3 Dark Mode UI** — Charcoal Material surfaces (`#121212` / `#1E1E21`), signature `#FF5722` accents, full-height slide-out navigation drawer with vinyl backdrop, and custom **PLAY** adaptive icon.
-- **Spotify-Proportioned Stacked Album Deck** — Rounded (`12dp`), elevated album-art sheets inside a `ViewPager2` with a custom `GlidingSheetPageTransformer`. Swipe, tap Next/Prev, jump from the queue, or let a track auto-advance and the outgoing sleeve smoothly glides off while queued sleeves rise from behind.
-- **Dynamic Palette Tinting** — Extracts dominant & vibrant colors from the active album art using AndroidX `Palette` and smoothly cross-fades the Now Playing top bar, bottom transport deck, status bar, navigation bar, seekbar, and circular Play/Pause FAB.
-- **Live Notification Bar & Lockscreen Controls** — Powered by `Media3` `DefaultMediaNotificationProvider` with embedded scaled JPEG `artworkData` bytes so the Notification Shade, Quick Settings Media Card, Lockscreen, and Bluetooth displays always show crisp artwork, track metadata, and playback controls.
+- **Google Play Music 6.3 Dark Mode UI** — Charcoal Material surfaces (`#121212` / `#1E1E21`) or true **AMOLED Black (`#000000`)**, selectable accent themes (`Classic Orange`, `PLAY Signature Red`, `Emerald Green`), full-height slide-out navigation drawer with vinyl backdrop, and custom **PLAY** adaptive icon.
+- **Spotify-Proportioned Stacked Album Deck (Portrait & Landscape)** — Rounded (`12dp`), elevated album-art sheets inside a `ViewPager2` with `GlidingSheetPageTransformer`, next-song soft backdrop & tappable **`Up next`** strip, and a dedicated **side-by-side Landscape layout** with a huge deck left and compact `48dp` Play FAB right.
+- **Synced & Embedded Lyrics** — Reads ID3v2 `USLT` tags, sidecar `.lrc`/`.txt` files, user-imported `.lrc`/`.txt` (`Load .LRC`), and built-in demo lyrics with glowing active line highlight, auto-scroll, and tap-to-seek.
+- **Dynamic Palette Tinting & Safe Edge-to-Edge Insets** — Extracts colors from album art via AndroidX `Palette` and smoothly cross-fades bars, deck, seekbar, and FAB while respecting status bar, display cutout, and navigation bar insets across Android 7–15/16.
+- **Live Notification Bar & Lockscreen Controls** — Powered by `Media3` `DefaultMediaNotificationProvider` with embedded scaled JPEG `artworkData` bytes and wake-lock foreground playback (`WAKE_MODE_NETWORK` + `PARTIAL_WAKE_LOCK` + `START_STICKY`) so audio stays alive when pressing power or after screen timeout.
 - **Exact Classic Library Architecture**
   - **Listen Now:** *I'm Feeling Lucky* instant offline mix, recent activity grid, and top tracks.
   - **Recents:** Recently played albums & collections.
-  - **My Library:** Scrollable uppercase tabs in exact GPM 6.x order — **`PLAYLISTS` · `ARTISTS` · `ALBUMS` · `SONGS` · `GENRES`**.
+  - **My Library:** Scrollable uppercase tabs — **`PLAYLISTS` · `ARTISTS` · `ALBUMS` · `SONGS` · `GENRES` · `FOLDERS`**, plus Smart Filters (minimum track duration & hidden folders).
   - **Auto-Playlists:** *Thumbs up*, *Last added*, *Offline imports*, and *Most played*, plus custom playlists with **2×2 collage artwork**.
-  - **Album / Artist / Genre / Playlist Detail:** Full-bleed hero cover, Palette-tinted header band, and seam-straddling orange Play FAB.
-  - **Offline Mixes:** Instant genre/mood radio stations generated completely locally.
-  - **Mini-Player (60dp):** Flush square artwork with mini sheet-glide transition and a razor-thin top orange progress bar.
+  - **Album / Artist / Genre / Folder / Playlist Detail:** Full-bleed hero cover, Palette-tinted header band, and seam-straddling Play FAB.
+  - **Mixes & Live Radio:** Local offline genre/mood mixes plus opt-in **ad-free Live Internet Radio (`Radio Browser`)** featuring India-first tags (`India`, `Top Global`, `Favorites`, `Hindi`, `Bollywood`, `Tamil`, `Telugu`, `Lo-Fi`, `Jazz`, `Rock`, etc.), search, HLS `.m3u8` streaming, and SQLite-saved Favorites.
+  - **Mini-Player (60dp) with Gestures:** Flush square artwork, thin progress bar, swipe left/right to skip, swipe up to open Now Playing.
   - **Draggable Play Queue:** Reorder with `ItemTouchHelper` drag handles (`≡`), swipe to remove, Save as Playlist, or Trim to current track.
 
-### Audio & Offline Engine
-- **Media3 ExoPlayer** foreground `MediaSessionService` with gapless playback and headset/noisy-audio handling.
-- **Local Library Scanning** via `MediaStore` + **SAF multi-file audio importer** (`MP3`, `FLAC`, `M4A`, `WAV`, `OGG`, `AAC`, `OPUS`) with `MediaMetadataRetriever` metadata and embedded album-art extraction.
-- **Device-Adaptive 5-Band Equalizer** — Equal-weighted vertical slider columns (`60Hz`, `230Hz`, `910Hz`, `3.6kHz`, `14kHz`) that fit every phone and tablet width cleanly, live bezier frequency response curve (`EqCurveView`), presets (`Flat`, `Normal`, `Bass Boost`, `Rock`, `Pop`, `Jazz`, `Classical`, `Hip Hop`, `Dance`, `Vocal`, `Custom`), **Bass Boost**, and **Virtualizer**.
-- **Sleep Timer** — `5 / 15 / 30 / 45 / 60 min`, *End of track*, and optional 10-second gentle fade-out.
-- **Instant First-Launch Playback** — 6 built-in stereo WAV demo loops generated asynchronously on a background thread (`Dispatchers.IO`) so playback works immediately with zero local MP3s and zero startup freeze.
-- **Privacy First** — **No `INTERNET` permission**, no cloud account, no analytics, no ads.
+### Audio, Library & Privacy Engine
+- **Media3 ExoPlayer** foreground `MediaSessionService` with gapless playback, **configurable `0–12s` crossfade**, **`0.5×–2.0×` playback speed**, and headset/noisy-audio handling.
+- **Local Library Scanning** via `MediaStore` (with duration & folder filters) + **SAF multi-file audio importer** (`MP3`, `FLAC`, `M4A`, `WAV`, `OGG`, `AAC`, `OPUS`).
+- **Device-Adaptive 5-Band Equalizer with Per-Output Profiles** — Equal-weighted vertical slider columns (`60Hz`, `230Hz`, `910Hz`, `3.6kHz`, `14kHz`), live bezier curve (`EqCurveView`), presets, **Bass Boost**, and **Virtualizer** saved independently for `Bluetooth`, `Wired`, and `Speaker`.
+- **Sleep Timer, Listening Stats (`PLAY Replay`) & JSON Backup/Restore** — Export/restore playlists, ratings, stats, favorite radio stations, EQ profiles, and settings via SAF.
+- **Privacy First** — Local playback works **100% offline**. `android.permission.INTERNET` is used **solely** for optional Live Internet Radio streams (`Radio Browser`). Zero ads, zero analytics, zero tracking, zero accounts. Official *Find on YouTube Music* handoff opens `music.youtube.com/search` without scraping or DRM bypassing.
 
 ---
 
@@ -94,11 +94,12 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | Layer | Technology |
 | :--- | :--- |
 | Language & UI | Kotlin · Android Views + ViewBinding · Material Components `1.12.0` |
-| Audio Engine | `androidx.media3:media3-exoplayer:1.4.1` · `media3-session:1.4.1` |
+| Audio & Streaming | `androidx.media3:media3-exoplayer:1.4.1` · `media3-exoplayer-hls:1.4.1` · `media3-session:1.4.1` |
+| Live Radio | Zero-dependency `Radio Browser` REST client (`HttpURLConnection` + `org.json`) |
 | Transitions | `ViewPager2` + custom `GlidingSheetPageTransformer` · `ValueAnimator` |
 | Color Extraction | `androidx.palette:palette-ktx:1.0.0` (with in-memory LRU + Palette cache) |
-| Audio Effects | Native Android `Equalizer`, `BassBoost`, and `Virtualizer` |
-| Local Database | Native SQLite (`SQLiteOpenHelper`) — playlists, ratings, stats, imports |
+| Audio Effects | Native Android `Equalizer`, `BassBoost`, and `Virtualizer` (per-output profiles) |
+| Local Database | Native SQLite (`SQLiteOpenHelper` v2) — playlists, ratings, stats, imports, favorite stations |
 | CI / Releases | GitHub Actions (`gradle 8.8`, JDK 17) with auto-updated `README.md` |
 
 ---
@@ -142,8 +143,8 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 Every version tag push automatically builds the APK, verifies it with `apksigner` / `aapt2`, creates the GitHub Release with the APK attached, **and updates the Download Latest APK box and Versions table in `README.md`**:
 
 ```bash
-git tag v6.3.3
-git push origin v6.3.3
+git tag v6.4.0
+git push origin v6.4.0
 ```
 
 ---

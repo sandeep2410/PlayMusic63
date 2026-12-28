@@ -11,7 +11,11 @@ import java.io.FileOutputStream
 
 object LocalMusicScanner {
 
-    fun scanMediaStore(context: Context): List<Track> {
+    fun scanMediaStore(
+        context: Context,
+        minDurationSec: Int = 30,
+        hiddenFolders: Set<String> = emptySet()
+    ): List<Track> {
         val list = mutableListOf<Track>()
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
@@ -24,9 +28,12 @@ object LocalMusicScanner {
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.YEAR,
             MediaStore.Audio.Media.DATE_ADDED,
-            MediaStore.Audio.Media.DISPLAY_NAME
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DATA
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val hiddenLower = hiddenFolders.map { it.lowercase() }
+        val minDurMs = (minDurationSec * 1000L).coerceAtLeast(3000L)
         val fallbackArt = listOf(
             R.drawable.cover_midnight, R.drawable.cover_rainy, R.drawable.cover_solar,
             R.drawable.cover_velvet, R.drawable.cover_indigo, R.drawable.cover_autumn
@@ -45,11 +52,17 @@ object LocalMusicScanner {
                 val yrCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
                 val addedCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val dataCol = c.getColumnIndex(MediaStore.Audio.Media.DATA)
 
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
                     val dur = c.getLong(durCol)
-                    if (dur < 3000L) continue
+                    if (dur < minDurMs) continue
+                    val fullPath = if (dataCol >= 0) c.getString(dataCol).orEmpty() else ""
+                    val folderName = fullPath.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { "Music" }
+                    val pathLower = fullPath.lowercase()
+                    if (hiddenLower.any { h -> h.isNotBlank() && pathLower.contains(h) }) continue
+
                     val contentUri = ContentUris.withAppendedId(collection, id)
                     val albumId = c.getLong(albumIdCol)
                     val artUri = ContentUris.withAppendedId(
@@ -74,7 +87,8 @@ object LocalMusicScanner {
                             format = ext,
                             bitrate = "Local",
                             isDemo = false,
-                            addedAt = c.getLong(addedCol) * 1000L
+                            addedAt = c.getLong(addedCol) * 1000L,
+                            folder = folderName
                         )
                     )
                 }

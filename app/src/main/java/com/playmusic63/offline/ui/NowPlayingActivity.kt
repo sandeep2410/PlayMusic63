@@ -216,7 +216,12 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         binding.btnNpRepeat.setOnClickListener { service?.cycleRepeatMode() }
         binding.btnNpThumbUp.setOnClickListener {
             val t = service?.currentTrack() ?: return@setOnClickListener
-            PlayMusicApp.instance.repository.toggleRating(t.id, 1)
+            if (t.isLiveStream) {
+                val saved = PlayMusicApp.instance.repository.db.toggleFavoriteStation(t)
+                Toast.makeText(this, if (saved) "Station saved to Favorites" else "Removed from Favorites", Toast.LENGTH_SHORT).show()
+            } else {
+                PlayMusicApp.instance.repository.toggleRating(t.id, 1)
+            }
             updateUi()
         }
         binding.btnNpThumbDown.setOnClickListener {
@@ -236,6 +241,7 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             override fun onStartTrackingTouch(sb: SeekBar?) { userSeeking = true }
             override fun onStopTrackingTouch(sb: SeekBar?) {
                 userSeeking = false
+                if (service?.currentTrack()?.isLiveStream == true) return
                 val dur = service?.player?.duration?.takeIf { it > 0 } ?: service?.currentTrack()?.durationMs ?: 0L
                 val pos = ((sb?.progress ?: 0) / 1000.0 * dur).toLong()
                 service?.player?.seekTo(pos)
@@ -267,6 +273,15 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
 
     override fun onProgressUpdate(positionMs: Long, durationMs: Long) {
         runOnUiThread {
+            val cur = service?.currentTrack()
+            if (cur?.isLiveStream == true) {
+                binding.npSeekBar.isEnabled = false
+                binding.npSeekBar.progress = 1000
+                binding.tvNpElapsed.text = "LIVE"
+                binding.tvNpDuration.text = cur.streamCountry.ifBlank { cur.genre }
+                return@runOnUiThread
+            }
+            binding.npSeekBar.isEnabled = true
             if (!userSeeking) {
                 val pct = if (durationMs > 0) ((positionMs * 1000L) / durationMs).toInt().coerceIn(0, 1000) else 0
                 binding.npSeekBar.progress = pct
@@ -283,6 +298,7 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             binding.tvNpStatusPill.text = when {
                 endOfTrack -> "SLEEP: END OF TRACK"
                 remainingMs != null && remainingMs > 0 -> "SLEEP ${formatDuration(remainingMs)}"
+                t?.isLiveStream == true -> "● LIVE · ${t.format} · ${t.bitrate}"
                 else -> "OFFLINE · ${t?.format ?: "AUDIO"}${if (!t?.bitrate.isNullOrBlank()) " · ${t?.bitrate}" else ""}"
             }
         }
@@ -388,8 +404,18 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         if (lyricsVisible || currentLyricsTrackId != t.id) loadLyricsForCurrentTrack(force = false)
 
         val rating = PlayMusicApp.instance.repository.getRating(t.id)
-        binding.btnNpThumbUp.setImageResource(if (rating == 1) R.drawable.ic_thumb_up else R.drawable.ic_thumb_up_outline)
+        val isLiked = if (t.isLiveStream) PlayMusicApp.instance.repository.db.isFavoriteStation(t.id) else rating == 1
+        binding.btnNpThumbUp.setImageResource(if (isLiked) R.drawable.ic_thumb_up else R.drawable.ic_thumb_up_outline)
+        binding.btnNpThumbDown.visibility = if (t.isLiveStream) View.GONE else View.VISIBLE
         binding.btnNpThumbDown.setImageResource(if (rating == -1) R.drawable.ic_thumb_down else R.drawable.ic_thumb_down_outline)
+
+        if (svc.sleepTimerEndMs == null && !svc.sleepEndOfTrack) {
+            binding.tvNpStatusPill.text = if (t.isLiveStream) {
+                "● LIVE · ${t.format} · ${t.bitrate}"
+            } else {
+                "OFFLINE · ${t.format}${if (t.bitrate.isNotBlank()) " · ${t.bitrate}" else ""}"
+            }
+        }
 
         binding.btnNpRepeat.setImageResource(
             if (svc.player.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat
@@ -398,12 +424,14 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         if (PlayMusicApp.instance.db.dynamicTintEnabled) {
             ArtworkLoader.extractPalette(this, t.artUri, t.fallbackArtRes) { pal ->
                 currentAccentColor = pal.accentColor
-                animateColors(pal.topBarColor, pal.deckColor)
+                val topBg = if (PlayMusicApp.instance.db.amoledBlack) Color.BLACK else pal.topBarColor
+                val deckBg = if (PlayMusicApp.instance.db.amoledBlack) Color.BLACK else pal.deckColor
+                animateColors(topBg, deckBg)
                 binding.fabNpPlay.backgroundTintList = ColorStateList.valueOf(pal.accentColor)
                 binding.fabNpPlay.imageTintList = ColorStateList.valueOf(pal.onAccentColor)
                 binding.npSeekBar.progressTintList = ColorStateList.valueOf(pal.accentColor)
                 binding.npSeekBar.thumbTintList = ColorStateList.valueOf(pal.accentColor)
-                binding.btnNpThumbUp.imageTintList = ColorStateList.valueOf(if (rating == 1) pal.accentColor else Color.WHITE)
+                binding.btnNpThumbUp.imageTintList = ColorStateList.valueOf(if (isLiked) pal.accentColor else Color.WHITE)
                 binding.btnNpThumbDown.imageTintList = ColorStateList.valueOf(if (rating == -1) pal.accentColor else Color.WHITE)
                 binding.btnNpShuffle.imageTintList = ColorStateList.valueOf(if (svc.player.shuffleModeEnabled) pal.accentColor else Color.WHITE)
                 binding.btnNpRepeat.imageTintList = ColorStateList.valueOf(if (svc.player.repeatMode != Player.REPEAT_MODE_OFF) pal.accentColor else Color.WHITE)
@@ -411,12 +439,22 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
                 binding.btnNpQueue.imageTintList = ColorStateList.valueOf(if (queueVisible) pal.accentColor else Color.WHITE)
             }
         } else {
-            val orange = Color.parseColor("#FF5722")
-            currentAccentColor = orange
-            animateColors(Color.parseColor("#18181B"), Color.parseColor("#211B18"))
-            binding.fabNpPlay.backgroundTintList = ColorStateList.valueOf(orange)
-            binding.npSeekBar.progressTintList = ColorStateList.valueOf(orange)
-            binding.npSeekBar.thumbTintList = ColorStateList.valueOf(orange)
+            val db = PlayMusicApp.instance.db
+            val accent = db.getAccentColorInt()
+            currentAccentColor = accent
+            val topBg = if (db.amoledBlack) Color.BLACK else Color.parseColor("#18181B")
+            val deckBg = if (db.amoledBlack) Color.BLACK else Color.parseColor("#211B18")
+            animateColors(topBg, deckBg)
+            binding.fabNpPlay.backgroundTintList = ColorStateList.valueOf(accent)
+            binding.fabNpPlay.imageTintList = ColorStateList.valueOf(Color.WHITE)
+            binding.npSeekBar.progressTintList = ColorStateList.valueOf(accent)
+            binding.npSeekBar.thumbTintList = ColorStateList.valueOf(accent)
+            binding.btnNpThumbUp.imageTintList = ColorStateList.valueOf(if (isLiked) accent else Color.WHITE)
+            binding.btnNpThumbDown.imageTintList = ColorStateList.valueOf(if (rating == -1) accent else Color.WHITE)
+            binding.btnNpShuffle.imageTintList = ColorStateList.valueOf(if (svc.player.shuffleModeEnabled) accent else Color.WHITE)
+            binding.btnNpRepeat.imageTintList = ColorStateList.valueOf(if (svc.player.repeatMode != Player.REPEAT_MODE_OFF) accent else Color.WHITE)
+            binding.btnNpLyrics.imageTintList = ColorStateList.valueOf(if (lyricsVisible) accent else Color.WHITE)
+            binding.btnNpQueue.imageTintList = ColorStateList.valueOf(if (queueVisible) accent else Color.WHITE)
         }
         if (queueVisible) refreshQueue()
     }

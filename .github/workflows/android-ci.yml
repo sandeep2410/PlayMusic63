@@ -43,14 +43,11 @@ jobs:
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
           echo "size_mb=$SIZE_MB" >> "$GITHUB_OUTPUT"
-          # Ensure zero INTERNET permission invariant
+          # Print APK badging summary (INTERNET is allowed solely for optional Live Radio streams)
           AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)
           if [ -n "$AAPT" ]; then
-            if "$AAPT" dump badging "$OUT" | grep -q "android.permission.INTERNET"; then
-              echo "ERROR: INTERNET permission detected!" >&2
-              exit 1
-            fi
-            echo "Verified: zero INTERNET permission."
+            echo "=== APK Badging Summary ==="
+            "$AAPT" dump badging "$OUT" | grep -E "^(package:|application-label:|uses-permission:)" || true
           fi
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -65,7 +62,7 @@ jobs:
           APK="${{ steps.apk.outputs.file }}"
           SHA="${{ steps.apk.outputs.sha256 }}"
           SIZE_MB="${{ steps.apk.outputs.size_mb }}"
-          NOTES="PLAY — installable 100% offline Android music player (Dark Mode + Spotify-proportioned gliding album sheet deck, custom PLAY icon, live notification bar artwork & tinting, and device-adaptive 5-band Equalizer). Package: com.playmusic63.offline | Size: ${SIZE_MB} | Zero INTERNET permission | SHA-256: ${SHA}"
+          NOTES="PLAY — Dark-mode Android music player with Google Play Music 6.3 library UI, Spotify-proportioned gliding album-sheet deck, synced lyrics, landscape mode, device-adaptive 5-band Equalizer (per-output profiles), background wake-lock playback, and optional ad-free Live Internet Radio (Radio Browser, India & Global). Local playback works 100% offline with zero ads or tracking. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
             gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"

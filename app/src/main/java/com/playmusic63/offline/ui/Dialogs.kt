@@ -22,12 +22,16 @@ object Dialogs {
     ) {
         val repo = PlayMusicApp.instance.repository
         val rated = repo.getRating(track.id) == 1
+        val isFavRadio = track.isLiveStream && repo.db.isFavoriteStation(track.id)
         val options = mutableListOf(
             "Play next",
             "Add to queue",
             "Add to playlist…",
-            "Start offline mix",
+            if (track.isLiveStream) (if (isFavRadio) "Remove favorite station" else "Save favorite station")
+            else "Start offline mix",
             if (rated) "Remove Thumbs up" else "Thumbs up",
+            "Playback speed…",
+            "Find on YouTube Music",
             "Go to artist",
             "Go to album",
             "Track details"
@@ -47,6 +51,11 @@ object Dialogs {
                         Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
                     }
                     "Add to playlist…" -> showAddToPlaylist(context, listOf(track.id), onChanged)
+                    "Save favorite station", "Remove favorite station" -> {
+                        val saved = repo.db.toggleFavoriteStation(track)
+                        Toast.makeText(context, if (saved) "Station saved to Favorites" else "Removed from Favorites", Toast.LENGTH_SHORT).show()
+                        onChanged()
+                    }
                     "Start offline mix" -> {
                         service?.playQueue(repo.buildOfflineMix(track), 0, "${track.genre} Mix")
                         context.startActivity(Intent(context, NowPlayingActivity::class.java))
@@ -56,6 +65,8 @@ object Dialogs {
                         Toast.makeText(context, if (r == 1) "Added to Thumbs Up" else "Rating removed", Toast.LENGTH_SHORT).show()
                         onChanged()
                     }
+                    "Playback speed…" -> FeatureDialogs.showPlaybackSpeedDialog(context, service)
+                    "Find on YouTube Music" -> FeatureDialogs.openOnYouTubeMusic(context, track)
                     "Go to artist" -> DetailActivity.open(context, "artist", track.artist)
                     "Go to album" -> DetailActivity.open(context, "album", track.album)
                     "Track details" -> showTrackInfo(context, track)

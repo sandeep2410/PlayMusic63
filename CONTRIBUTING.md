@@ -3,7 +3,7 @@
 Thank you for helping improve **PLAY**!
 
 ## Guidelines
-- **100% Offline:** Do not add `android.permission.INTERNET`, analytics, ads, or cloud SDKs.
+- **Offline-First & Zero Bloat:** Local playback must work 100% offline. `android.permission.INTERNET` is permitted strictly for opt-in open Live Internet Radio streams (`Radio Browser`) — do not add analytics, ads, tracking, or unofficial scraping SDKs.
 - **Keep It Clean:** Match existing Kotlin code style (`ViewBinding`, `MaterialComponents`, dark surface tokens in `colors.xml`).
 - **Test Your Build:** Ensure `gradle assembleDebug --no-daemon` succeeds with zero errors before opening a pull request.
 
@@ -19,7 +19,7 @@ Releases are fully automated via GitHub Actions on `v*` tags:
 2. Move `[Unreleased]` entries in `CHANGELOG.md` into the new version heading.
 3. Tag and push:
    ```bash
-   git tag v6.3.3
-   git push origin main v6.3.3
+   git tag v6.4.0
+   git push origin main v6.4.0
    ```
 GitHub Actions builds the APK, publishes the release, and automatically updates `README.md` with the new download link, file size, and SHA-256 checksum.

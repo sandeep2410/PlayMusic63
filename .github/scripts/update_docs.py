@@ -69,7 +69,7 @@ def build_sections(releases):
         if idx == 0:
             latest_block = (
                 "## Download Latest APK\n\n"
-                f"> **PLAY `{tag}`** · Released `{pub_date}` · `{size_str}` · **Zero `INTERNET` permission**\n\n"
+                f"> **PLAY `{tag}`** · Released `{pub_date}` · `{size_str}` · **Offline Library + Live Radio · Zero Ads**\n\n"
                 f"- **Direct APK Download:** [`{apk_name}`]({apk_url})\n"
                 f"- **Release Page:** [{rel_url.replace('https://', '')}]({rel_url})\n"
                 "- **Package ID:** `com.playmusic63.offline` (`minSdk 24` / `targetSdk 35`)\n"

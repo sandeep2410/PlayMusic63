@@ -20,7 +20,7 @@ object ArtworkLoader {
 
     fun loadInto(imageView: ImageView, artUri: String?, fallbackRes: Int, maxDimPx: Int = 512) {
         val ctx = imageView.context
-        if (!artUri.isNullOrBlank()) {
+        if (!artUri.isNullOrBlank() && !artUri.startsWith("http")) {
             val key = "$artUri@$maxDimPx"
             val cached = bitmapCache.get(key)
             if (cached != null) {
@@ -57,7 +57,7 @@ object ArtworkLoader {
     }
 
     private fun loadSmallBitmap(context: Context, artUri: String?, fallbackRes: Int): Bitmap? {
-        if (!artUri.isNullOrBlank()) {
+        if (!artUri.isNullOrBlank() && !artUri.startsWith("http")) {
             decodeSampledFromUri(context, artUri, 160)?.let { return it }
         }
         val res = if (fallbackRes != 0) fallbackRes else R.drawable.cover_midnight

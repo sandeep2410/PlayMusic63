@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 class LibraryDatabase(context: Context) :
-    SQLiteOpenHelper(context, "playmusic63_offline.db", null, 1) {
+    SQLiteOpenHelper(context, "playmusic63_offline.db", null, 2) {
 
     private val prefs = context.getSharedPreferences("gpm63_prefs", Context.MODE_PRIVATE)
 
@@ -94,9 +94,88 @@ class LibraryDatabase(context: Context) :
                 put("track_id", tid); put("rating", 1)
             })
         }
+        createFavoriteStationsTable(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    private fun createFavoriteStationsTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS favorite_stations (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                artist TEXT NOT NULL,
+                album TEXT NOT NULL,
+                genre TEXT NOT NULL,
+                uri TEXT NOT NULL,
+                art_uri TEXT,
+                fallback_res INTEGER NOT NULL,
+                format TEXT NOT NULL,
+                bitrate TEXT NOT NULL,
+                country TEXT NOT NULL,
+                uuid TEXT NOT NULL,
+                added_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            createFavoriteStationsTable(db)
+        }
+    }
+
+    fun isFavoriteStation(id: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM favorite_stations WHERE id=?", arrayOf(id))
+            .use { it.moveToFirst() }
+
+    fun toggleFavoriteStation(t: Track): Boolean {
+        val db = writableDatabase
+        return if (isFavoriteStation(t.id)) {
+            db.delete("favorite_stations", "id=?", arrayOf(t.id))
+            false
+        } else {
+            db.insertWithOnConflict("favorite_stations", null, ContentValues().apply {
+                put("id", t.id); put("title", t.title); put("artist", t.artist)
+                put("album", t.album); put("genre", t.genre); put("uri", t.uri)
+                put("art_uri", t.artUri); put("fallback_res", t.fallbackArtRes)
+                put("format", t.format); put("bitrate", t.bitrate)
+                put("country", t.streamCountry); put("uuid", t.stationUuid)
+                put("added_at", System.currentTimeMillis())
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            true
+        }
+    }
+
+    fun getFavoriteStations(): List<Track> {
+        val list = mutableListOf<Track>()
+        readableDatabase.rawQuery("SELECT * FROM favorite_stations ORDER BY added_at DESC", null).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    Track(
+                        id = c.getString(0),
+                        title = c.getString(1),
+                        artist = c.getString(2),
+                        album = c.getString(3),
+                        genre = c.getString(4),
+                        mood = c.getString(4),
+                        year = 2026,
+                        trackNo = list.size + 1,
+                        durationMs = 0L,
+                        uri = c.getString(5),
+                        artUri = c.getString(6),
+                        fallbackArtRes = c.getInt(7),
+                        format = c.getString(8),
+                        bitrate = c.getString(9),
+                        isDemo = false,
+                        addedAt = c.getLong(12),
+                        isLiveStream = true,
+                        streamCountry = c.getString(10),
+                        stationUuid = c.getString(11)
+                    )
+                )
+            }
+        }
+        return list
+    }
 
     fun getPlaylists(): List<PlaylistItem> {
         val list = mutableListOf<PlaylistItem>()
@@ -253,24 +332,157 @@ class LibraryDatabase(context: Context) :
         get() = prefs.getInt("crossfade_sec", 0)
         set(value) = prefs.edit().putInt("crossfade_sec", value).apply()
 
+    var playbackSpeed: Float
+        get() = prefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 2.0f)
+        set(value) = prefs.edit().putFloat("playback_speed", value.coerceIn(0.5f, 2.0f)).apply()
+
+    var minDurationSec: Int
+        get() = prefs.getInt("min_duration_sec", 30)
+        set(value) = prefs.edit().putInt("min_duration_sec", value).apply()
+
+    var hiddenFolders: Set<String>
+        get() = prefs.getStringSet(
+            "hidden_folders",
+            setOf("whatsapp", "callrecordings", "call_recordings", "ringtones", "notifications", "alarms")
+        ) ?: emptySet()
+        set(value) = prefs.edit().putStringSet("hidden_folders", value).apply()
+
+    /** "orange" | "play" | "emerald" */
+    var themeAccent: String
+        get() = prefs.getString("theme_accent", "orange") ?: "orange"
+        set(value) = prefs.edit().putString("theme_accent", value).apply()
+
+    var amoledBlack: Boolean
+        get() = prefs.getBoolean("amoled_black", false)
+        set(value) = prefs.edit().putBoolean("amoled_black", value).apply()
+
+    fun getAccentColorInt(): Int = when (themeAccent) {
+        "play" -> android.graphics.Color.parseColor("#E53935")
+        "emerald" -> android.graphics.Color.parseColor("#1DB954")
+        else -> android.graphics.Color.parseColor("#FF5722")
+    }
+
+    fun getWindowBgColorInt(): Int =
+        android.graphics.Color.parseColor(if (amoledBlack) "#000000" else "#121212")
+
+    fun getCardBgColorInt(): Int =
+        android.graphics.Color.parseColor(if (amoledBlack) "#0E0E10" else "#1E1E21")
+
     var eqSettings: EqSettings
-        get() {
-            val enabled = prefs.getBoolean("eq_enabled", true)
-            val preset = prefs.getString("eq_preset", "Normal") ?: "Normal"
-            val bands = prefs.getString("eq_bands", "2,0,0,1,2")!!
-                .split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray()
-                .let { if (it.size == 5) it else intArrayOf(2, 0, 0, 1, 2) }
-            val bass = prefs.getInt("eq_bass", 25)
-            val virt = prefs.getInt("eq_virt", 20)
-            return EqSettings(enabled, preset, bands, bass, virt)
+        get() = getEqForOutput("default")
+        set(s) = setEqForOutput("default", s)
+
+    fun getEqForOutput(outputKey: String): EqSettings {
+        val p = if (outputKey == "default") "eq_" else "eq_${outputKey}_"
+        val enabled = prefs.getBoolean("${p}enabled", prefs.getBoolean("eq_enabled", true))
+        val preset = prefs.getString("${p}preset", prefs.getString("eq_preset", "Normal")) ?: "Normal"
+        val bands = (prefs.getString("${p}bands", prefs.getString("eq_bands", "2,0,0,1,2")) ?: "2,0,0,1,2")
+            .split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray()
+            .let { if (it.size == 5) it else intArrayOf(2, 0, 0, 1, 2) }
+        val bass = prefs.getInt("${p}bass", prefs.getInt("eq_bass", 25))
+        val virt = prefs.getInt("${p}virt", prefs.getInt("eq_virt", 20))
+        return EqSettings(enabled, preset, bands, bass, virt)
+    }
+
+    fun setEqForOutput(outputKey: String, s: EqSettings) {
+        val p = if (outputKey == "default") "eq_" else "eq_${outputKey}_"
+        prefs.edit()
+            .putBoolean("${p}enabled", s.enabled)
+            .putString("${p}preset", s.preset)
+            .putString("${p}bands", s.bandsDb.joinToString(","))
+            .putInt("${p}bass", s.bassBoost)
+            .putInt("${p}virt", s.virtualizer)
+            .apply()
+    }
+
+    fun exportBackupJson(): String {
+        val root = org.json.JSONObject()
+        root.put("app", "PLAY")
+        root.put("version", "6.4.0")
+        root.put("exportedAt", System.currentTimeMillis())
+
+        val plsArr = org.json.JSONArray()
+        getPlaylists().forEach { pl ->
+            val o = org.json.JSONObject()
+            o.put("name", pl.name)
+            val tids = org.json.JSONArray()
+            pl.trackIds.forEach { tids.put(it) }
+            o.put("trackIds", tids)
+            plsArr.put(o)
         }
-        set(s) {
-            prefs.edit()
-                .putBoolean("eq_enabled", s.enabled)
-                .putString("eq_preset", s.preset)
-                .putString("eq_bands", s.bandsDb.joinToString(","))
-                .putInt("eq_bass", s.bassBoost)
-                .putInt("eq_virt", s.virtualizer)
-                .apply()
+        root.put("playlists", plsArr)
+
+        val ratObj = org.json.JSONObject()
+        getRatings().forEach { (k, v) -> ratObj.put(k, v) }
+        root.put("ratings", ratObj)
+
+        val favArr = org.json.JSONArray()
+        getFavoriteStations().forEach { t ->
+            favArr.put(org.json.JSONObject().apply {
+                put("id", t.id); put("title", t.title); put("artist", t.artist)
+                put("album", t.album); put("genre", t.genre); put("uri", t.uri)
+                put("artUri", t.artUri ?: ""); put("fallbackRes", t.fallbackArtRes)
+                put("format", t.format); put("bitrate", t.bitrate)
+                put("country", t.streamCountry); put("uuid", t.stationUuid)
+            })
         }
+        root.put("favoriteStations", favArr)
+
+        root.put("themeAccent", themeAccent)
+        root.put("amoledBlack", amoledBlack)
+        root.put("crossfadeSec", crossfadeSec)
+        root.put("minDurationSec", minDurationSec)
+        return root.toString(2)
+    }
+
+    fun importBackupJson(jsonText: String): String {
+        val root = org.json.JSONObject(jsonText)
+        var restored = 0
+        root.optJSONArray("playlists")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name").trim()
+                if (name.isBlank()) continue
+                val tids = mutableListOf<String>()
+                o.optJSONArray("trackIds")?.let { ta ->
+                    for (j in 0 until ta.length()) tids.add(ta.optString(j))
+                }
+                createPlaylist(name, tids)
+                restored++
+            }
+        }
+        root.optJSONObject("ratings")?.let { rat ->
+            val keys = rat.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                setRating(k, rat.optInt(k, 0))
+            }
+        }
+        root.optJSONArray("favoriteStations")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val t = Track(
+                    id = o.optString("id"), title = o.optString("title"),
+                    artist = o.optString("artist"), album = o.optString("album"),
+                    genre = o.optString("genre"), mood = o.optString("genre"),
+                    year = 2026, trackNo = i + 1, durationMs = 0L,
+                    uri = o.optString("uri"), artUri = o.optString("artUri").ifBlank { null },
+                    fallbackArtRes = o.optInt("fallbackRes", 0),
+                    format = o.optString("format", "STREAM"),
+                    bitrate = o.optString("bitrate", "Live"),
+                    isLiveStream = true, streamCountry = o.optString("country"),
+                    stationUuid = o.optString("uuid")
+                )
+                if (!isFavoriteStation(t.id)) {
+                    toggleFavoriteStation(t)
+                    restored++
+                }
+            }
+        }
+        if (root.has("themeAccent")) themeAccent = root.optString("themeAccent", "orange")
+        if (root.has("amoledBlack")) amoledBlack = root.optBoolean("amoledBlack", false)
+        if (root.has("crossfadeSec")) crossfadeSec = root.optInt("crossfadeSec", 0)
+        if (root.has("minDurationSec")) minDurationSec = root.optInt("minDurationSec", 30)
+        return "Restored $restored items"
+    }
 }

@@ -33,9 +33,17 @@ class EqualizerActivity : AppCompatActivity() {
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            service = (binder as PlaybackService.LocalBinder).getService()
+            val svc = (binder as PlaybackService.LocalBinder).getService()
+            service = svc
             bound = true
-            service?.applyEq(settings)
+            val outKey = svc.activeOutputKey()
+            binding.eqToolbar.subtitle = "Profile: ${outKey.replaceFirstChar { it.uppercase() }}"
+            settings = PlayMusicApp.instance.db.getEqForOutput(outKey)
+            binding.switchEq.isChecked = settings.enabled
+            syncBandsUi()
+            binding.sbBass.progress = settings.bassBoost
+            binding.sbVirt.progress = settings.virtualizer
+            svc.applyEq(settings)
         }
         override fun onServiceDisconnected(name: ComponentName?) { service = null; bound = false }
     }

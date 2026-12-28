@@ -20,7 +20,18 @@ data class Track(
     val isDemo: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     var playCount: Int = 0,
-    var lastPlayed: Long = 0L
+    var lastPlayed: Long = 0L,
+    val isLiveStream: Boolean = false,
+    val streamCountry: String = "",
+    val stationUuid: String = "",
+    val folder: String = ""
+)
+
+data class FolderItem(
+    val name: String,
+    val artUri: String?,
+    @DrawableRes val fallbackArtRes: Int,
+    val tracks: List<Track>
 )
 
 data class AlbumItem(

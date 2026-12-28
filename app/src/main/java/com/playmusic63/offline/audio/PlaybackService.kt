@@ -66,12 +66,31 @@ class PlaybackService : MediaSessionService() {
         private set
     var sleepFadeOut: Boolean = true
 
+    private var isCrossfading = false
+
     private val tickRunnable = object : Runnable {
         override fun run() {
             if (::player.isInitialized) {
                 val pos = player.currentPosition.coerceAtLeast(0L)
                 val dur = player.duration.takeIf { it > 0 } ?: (currentTrack()?.durationMs ?: 0L)
                 listeners.forEach { it.onProgressUpdate(pos, dur) }
+
+                // Smooth crossfade volume ramp when crossfadeSec > 0 on non-live tracks
+                val cfSec = PlayMusicApp.instance.db.crossfadeSec
+                val cur = currentTrack()
+                if (cfSec > 0 && sleepTimerEndMs == null && cur?.isLiveStream == false && player.isPlaying && dur > (cfSec * 1000L + 2000L)) {
+                    val cfMs = cfSec * 1000f
+                    val remain = dur - pos
+                    val targetVol = when {
+                        remain in 1..(cfSec * 1000L) -> (remain / cfMs).coerceIn(0.08f, 1f)
+                        pos < cfSec * 1000L && isCrossfading -> (pos / cfMs).coerceIn(0.15f, 1f)
+                        else -> { isCrossfading = false; 1f }
+                    }
+                    player.volume = targetVol
+                    if (remain <= cfSec * 1000L) isCrossfading = true
+                } else if (sleepTimerEndMs == null && player.volume < 0.99f) {
+                    player.volume = 1f
+                }
 
                 sleepTimerEndMs?.let { endMs ->
                     val rem = endMs - System.currentTimeMillis()
@@ -86,8 +105,33 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
             }
-            mainHandler.postDelayed(this, 300L)
+            mainHandler.postDelayed(this, 250L)
         }
+    }
+
+    fun activeOutputKey(): String {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return "default"
+        val outs = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        return when {
+            outs.any {
+                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+            } -> "bluetooth"
+            outs.any {
+                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+            } -> "wired"
+            else -> "speaker"
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        PlayMusicApp.instance.db.playbackSpeed = clamped
+        if (::player.isInitialized) player.setPlaybackSpeed(clamped)
+        notifyListeners()
     }
 
     override fun onCreate() {
@@ -99,12 +143,13 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        // WAKE_MODE_LOCAL keeps CPU awake during screen-off / power button / 30s timeout!
+        // WAKE_MODE_NETWORK keeps CPU + Wi-Fi awake during screen-off / power button / live radio!
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(attrs, true)
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.setPlaybackSpeed(PlayMusicApp.instance.db.playbackSpeed)
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PLAY::PlaybackWakeLock").apply {
@@ -140,6 +185,9 @@ class PlaybackService : MediaSessionService() {
                     cancelSleepTimer()
                     player.pause()
                 }
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    isCrossfading = false
+                }
                 queueIndex = player.currentMediaItemIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0))
                 currentTrack()?.let {
                     PlayMusicApp.instance.repository.recordPlay(it)
@@ -156,7 +204,10 @@ class PlaybackService : MediaSessionService() {
                     acquireWakeLock()
                     promoteToForeground()
                     if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
-                        effectsManager.attachToSession(player.audioSessionId, PlayMusicApp.instance.db.eqSettings)
+                        effectsManager.attachToSession(
+                            player.audioSessionId,
+                            PlayMusicApp.instance.db.getEqForOutput(activeOutputKey())
+                        )
                     }
                 } else {
                     releaseWakeLock()
@@ -167,7 +218,10 @@ class PlaybackService : MediaSessionService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
-                        effectsManager.attachToSession(player.audioSessionId, PlayMusicApp.instance.db.eqSettings)
+                        effectsManager.attachToSession(
+                            player.audioSessionId,
+                            PlayMusicApp.instance.db.getEqForOutput(activeOutputKey())
+                        )
                     }
                 } else if (playbackState == Player.STATE_ENDED) {
                     releaseWakeLock()
@@ -295,10 +349,10 @@ class PlaybackService : MediaSessionService() {
     private val artworkBytesCache = HashMap<String, ByteArray>()
 
     private fun Track.resolveArtworkBytes(): ByteArray? {
-        val key = artUri?.takeIf { it.isNotBlank() } ?: "res:$fallbackArtRes"
+        val key = artUri?.takeIf { it.isNotBlank() && !it.startsWith("http") } ?: "res:$fallbackArtRes"
         artworkBytesCache[key]?.let { return it }
         val bmp = runCatching {
-            if (!artUri.isNullOrBlank()) {
+            if (!artUri.isNullOrBlank() && !artUri.startsWith("http")) {
                 contentResolver.openInputStream(Uri.parse(artUri))?.use { stream ->
                     android.graphics.BitmapFactory.decodeStream(stream)
                 }
@@ -468,6 +522,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     fun applyEq(settings: EqSettings) {
+        val key = activeOutputKey()
+        PlayMusicApp.instance.db.setEqForOutput(key, settings)
         PlayMusicApp.instance.db.eqSettings = settings
         if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
             effectsManager.attachToSession(player.audioSessionId, settings)

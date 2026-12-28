@@ -11,8 +11,8 @@ android {
         applicationId = "com.playmusic63.offline"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "6.3.4-offline"
+        versionCode = 4
+        versionName = "6.4.0"
     }
 
     buildTypes {
@@ -57,8 +57,9 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // Offline media playback engine (MP3, FLAC, M4A, WAV, OGG, AAC, OPUS)
+    // Offline & live radio media engine (MP3, FLAC, M4A, WAV, OGG, AAC, OPUS, HLS .m3u8)
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
 }

@@ -42,7 +42,9 @@ class MusicRepository(private val context: Context, val db: LibraryDatabase) {
     fun reloadAll(includeMediaStore: Boolean = true) {
         val demos = DemoAudioGenerator.ensureDemoTracks(context)
         val imported = db.getImportedTracks()
-        val mediaStore = if (includeMediaStore) LocalMusicScanner.scanMediaStore(context) else emptyList()
+        val mediaStore = if (includeMediaStore) {
+            LocalMusicScanner.scanMediaStore(context, db.minDurationSec, db.hiddenFolders)
+        } else emptyList()
         val stats = db.getPlayStats()
 
         val merged = LinkedHashMap<String, Track>()
@@ -52,6 +54,14 @@ class MusicRepository(private val context: Context, val db: LibraryDatabase) {
         }
         allTracks = merged.values.toMutableList()
     }
+
+    fun getFolders(): List<FolderItem> = allTracks
+        .groupBy { it.folder.ifBlank { if (it.isDemo) "Demo Tracks" else "Offline Imports" } }
+        .map { (name, tracks) ->
+            val first = tracks.first()
+            FolderItem(name, first.artUri, first.fallbackArtRes, tracks)
+        }
+        .sortedBy { it.name.lowercase() }
 
     fun importSafUri(uri: Uri): Track? {
         val track = LocalMusicScanner.importFromSafUri(context, uri) ?: return null

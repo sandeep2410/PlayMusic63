@@ -5,6 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.4.0] — 2026-12-28
+### Added
+- **Live Internet Radio (`Radio Browser` API)** (`RadioBrowserClient.kt`, `MainActivity.kt`, `NowPlayingActivity.kt`, `media3-exoplayer-hls`):
+  - New **Mixes & Radio** segmented view (`OFFLINE MIXES` / `● LIVE RADIO`) with zero-dependency `Radio Browser` client across multiple mirrors (`de1`, `nl1`, `at1`, `all`).
+  - India-first quick categories (`India`, `Top Global`, `Favorites`, `Hindi`, `Bollywood`, `Lo-Fi`, `Chill`, `Tamil`, `Telugu`, `Jazz`, `Classical`, `Rock`, `Pop`, `Electronic`, `Ambient`, `Acoustic`), station search, HLS `.m3u8` support, and SQLite-persisted **Favorite Stations**.
+  - Live-aware Now Playing UI (`● LIVE · <format> · <bitrate>` status pill, pinned seekbar showing `LIVE` / country, favorite toggle on thumb-up, thumb-down hidden).
+  - Switched `PlaybackService` wake mode to `C.WAKE_MODE_NETWORK` so both CPU and Wi-Fi stay awake during screen-off streaming.
+- **Folders Tab & Smart Library Filters** (`LocalMusicScanner.kt`, `MusicRepository.kt`, `DetailActivity.kt`, `FeatureDialogs.kt`):
+  - Added 6th library tab **`FOLDERS`** with dedicated folder detail view.
+  - Configurable minimum track duration filter (default `30s`) and hidden folders list (default skips `whatsapp`, `callrecordings`, `ringtones`, `notifications`, `alarms`).
+- **Crossfade & Playback Speed** (`PlaybackService.kt`, `FeatureDialogs.kt`):
+  - Smooth configurable `0–12s` crossfade volume ramp for local tracks and persistent `0.5×–2.0×` playback speed control.
+- **Per-Output Equalizer Profiles** (`LibraryDatabase.kt`, `PlaybackService.kt`, `EqualizerActivity.kt`):
+  - Automatically saves and loads distinct 5-band EQ, Bass Boost, and Virtualizer settings per audio output (`Bluetooth`, `Wired`, `Speaker`).
+- **Mini-Player Gestures**: Swipe left/right to skip next/previous, swipe up to open Now Playing.
+- **Theme Accents & AMOLED Black Mode**: Choose `Classic Orange`, `PLAY Signature Red`, or `Emerald Green`, plus true `#000000` AMOLED Black background toggle.
+- **JSON Backup & Restore**: SAF export/import of playlists, ratings, stats, favorite stations, EQ profiles, and preferences.
+- **Listening Stats (`PLAY Replay`)**: Offline summary showing total plays, estimated minutes listened, top artists, top tracks, unplayed gems, and saved radio stations.
+- **Official YouTube Music Handoff**: *Find on YouTube Music* track menu action opening `https://music.youtube.com/search?q=...` (zero scraping, zero DRM/ad bypassing).
+
+### Changed
+- Added `android.permission.INTERNET` and `usesCleartextTraffic="true"` strictly for Live Internet Radio streams (Icecast/SHOUTcast/HLS). Local playback remains 100% offline with zero ads or tracking.
+- Updated CI workflow (`android-ci.yml`) and `update_docs.py` to reflect Offline Library + Live Radio.
+
 ## [v6.3.4] — 2026-12-28
 ### Fixed
 - **Background playback & 30-second / power-button stop bug** (`PlaybackService.kt`, `AndroidManifest.xml`):
