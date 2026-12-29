@@ -2,26 +2,40 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="62dp"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="2dp"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
+    android:minHeight="66dp"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingEnd="4dp">
+    android:paddingStart="10dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="8dp">
 
-    <ImageView
-        android:id="@+id/ivTrackArt"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:background="#26262B"
-        android:contentDescription="@null"
-        android:scaleType="centerCrop"
-        android:src="@drawable/cover_midnight" />
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="@dimen/track_art_size"
+        android:layout_height="@dimen/track_art_size"
+        app:cardBackgroundColor="#22222A"
+        app:cardCornerRadius="@dimen/track_art_radius"
+        app:cardElevation="0dp"
+        app:strokeColor="#18FFFFFF"
+        app:strokeWidth="1dp">
+
+        <ImageView
+            android:id="@+id/ivTrackArt"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:src="@drawable/cover_midnight" />
+    </com.google.android.material.card.MaterialCardView>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="14dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -30,10 +44,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Track Title"
             android:textColor="@color/text_primary"
-            android:textSize="14sp" />
+            android:textSize="14.5sp" />
 
         <TextView
             android:id="@+id/tvTrackSub"
@@ -51,15 +66,17 @@
         android:id="@+id/tvTrackDur"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
         android:layout_marginEnd="4dp"
+        android:fontFeatureSettings="tnum"
         android:text="3:15"
         android:textColor="@color/text_muted"
         android:textSize="12sp" />
 
     <ImageButton
         android:id="@+id/btnTrackMore"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="More"
         android:src="@drawable/ic_more"

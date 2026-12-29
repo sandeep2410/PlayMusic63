@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="page_pad_h">24dp</dimen>
+    <dimen name="card_radius">16dp</dimen>
+    <dimen name="card_margin">7dp</dimen>
+    <dimen name="card_play_size">40dp</dimen>
+    <dimen name="track_art_size">52dp</dimen>
+    <dimen name="track_art_radius">12dp</dimen>
+    <dimen name="hero_height">300dp</dimen>
+    <dimen name="hero_fab_top">272dp</dimen>
+    <dimen name="np_fab_size">64dp</dimen>
+    <dimen name="np_fab_icon">30dp</dimen>
+    <dimen name="np_title_size">22sp</dimen>
+    <dimen name="toolbar_title_size">22sp</dimen>
+    <dimen name="eq_slider_height">176dp</dimen>
+    <dimen name="bottom_nav_height">64dp</dimen>
+    <dimen name="mini_player_height">64dp</dimen>
+    <dimen name="mini_player_margin_h">24dp</dimen>
+    <dimen name="list_bottom_pad">152dp</dimen>
+</resources>

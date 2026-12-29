@@ -9,7 +9,7 @@
         <item name="colorOnSecondary">@color/white</item>
         <item name="android:windowBackground">@color/bg_window</item>
         <item name="android:statusBarColor">@color/bg_status</item>
-        <item name="android:navigationBarColor">@color/bg_mini_player</item>
+        <item name="android:navigationBarColor">@color/bg_bottom_nav</item>
         <item name="colorSurface">@color/bg_card</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
@@ -23,9 +23,14 @@
     </style>
 
     <style name="GpmTabText" parent="TextAppearance.Design.Tab">
-        <item name="android:textSize">12.5sp</item>
-        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.05</item>
         <item name="textAllCaps">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="PlayBottomNavText" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="android:textSize">11sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 </resources>

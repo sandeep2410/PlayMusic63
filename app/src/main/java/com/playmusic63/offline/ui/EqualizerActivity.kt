@@ -81,9 +81,56 @@ class EqualizerActivity : AppCompatActivity() {
             }
         }
 
-        // Build Spotify-style device-adaptive 5-band Equalizer columns (fits any phone/tablet!)
-        binding.bandsContainer.orientation = LinearLayout.HORIZONTAL
+        val accent = PlayMusicApp.instance.db.getAccentColorInt()
+        val accentList = android.content.res.ColorStateList.valueOf(accent)
+        binding.root.setBackgroundColor(PlayMusicApp.instance.db.getWindowBgColorInt())
+        binding.eqToolbar.setBackgroundColor(if (PlayMusicApp.instance.db.amoledBlack) Color.BLACK else Color.parseColor("#131318"))
+        binding.spPreset.backgroundTintList = accentList
+        binding.sbBass.progressTintList = accentList
+        binding.sbBass.thumbTintList = accentList
+        binding.sbVirt.progressTintList = accentList
+        binding.sbVirt.thumbTintList = accentList
+        binding.tvBassPct.setTextColor(accent)
+        binding.tvVirtPct.setTextColor(accent)
+
         val d = resources.displayMetrics.density
+        // Quick one-tap preset pills for every genre
+        fun renderPresetChips() {
+            binding.eqPresetChips.removeAllViews()
+            AudioEffectsManager.PRESETS.keys.forEach { presetName ->
+                val active = settings.preset.equals(presetName, ignoreCase = true)
+                val chip = TextView(this).apply {
+                    text = presetName
+                    textSize = 12f
+                    setTextColor(if (active) Color.WHITE else Color.parseColor("#CFCFD8"))
+                    setPadding((14 * d).toInt(), (7 * d).toInt(), (14 * d).toInt(), (7 * d).toInt())
+                    background = if (active) {
+                        ResponsiveUi.roundedBg(accent, 18f * d)
+                    } else {
+                        ResponsiveUi.roundedBg(Color.parseColor("#24242E"), 18f * d, Color.parseColor("#20FFFFFF"), 1)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = (8 * d).toInt() }
+                    setOnClickListener {
+                        val vals = AudioEffectsManager.PRESETS[presetName] ?: return@setOnClickListener
+                        settings = settings.copy(preset = presetName, bandsDb = vals.copyOf())
+                        binding.spPreset.setSelection(presetNames.indexOf(presetName).coerceAtLeast(0))
+                        syncBandsUi()
+                        persistAndApply()
+                        renderPresetChips()
+                    }
+                }
+                binding.eqPresetChips.addView(chip)
+            }
+        }
+        renderPresetChips()
+
+        // Build device-adaptive 5-band Equalizer columns (fits any phone/tablet!)
+        binding.bandsContainer.orientation = LinearLayout.HORIZONTAL
+        val sliderBoxH = resources.getDimensionPixelSize(com.playmusic63.offline.R.dimen.eq_slider_height)
+        val sliderLen = (sliderBoxH - (14 * d).toInt()).coerceAtLeast((100 * d).toInt())
         AudioEffectsManager.FREQ_LABELS.forEachIndexed { idx, freq ->
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -92,7 +139,7 @@ class EqualizerActivity : AppCompatActivity() {
                 setPadding((2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt(), (4 * d).toInt())
             }
             val tvDb = TextView(this).apply {
-                setTextColor(Color.parseColor("#FF7043"))
+                setTextColor(accent)
                 textSize = 11.5f
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
@@ -103,17 +150,17 @@ class EqualizerActivity : AppCompatActivity() {
             val sliderWrap = android.widget.FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (138 * d).toInt()
+                    sliderBoxH
                 )
             }
             val sb = SeekBar(this).apply {
                 max = 24
                 progress = settings.bandsDb[idx] + 12
                 rotation = -90f
-                progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF5722"))
-                thumbTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF5722"))
+                progressTintList = accentList
+                thumbTintList = accentList
                 layoutParams = android.widget.FrameLayout.LayoutParams(
-                    (126 * d).toInt(),
+                    sliderLen,
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER
                 )
@@ -128,13 +175,14 @@ class EqualizerActivity : AppCompatActivity() {
                             settings = settings.copy(preset = "Custom", bandsDb = newBands)
                             binding.spPreset.setSelection(presetNames.indexOf("Custom"))
                             persistAndApply()
+                            renderPresetChips()
                         }
                     }
                 })
             }
             val tvFreq = TextView(this).apply {
                 text = freq
-                setTextColor(Color.parseColor("#A9A9B2"))
+                setTextColor(Color.parseColor("#B4B4BE"))
                 textSize = 11.5f
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(

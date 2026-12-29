@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     private var currentScreen = "listen_now"
     private var currentLibTab = 0 // 0=PLAYLISTS, 1=ARTISTS, 2=ALBUMS, 3=SONGS, 4=GENRES, 5=FOLDERS
     private var searchMode = false
+    private var ignoreBottomNavCallback = false
 
     // Live Radio state
     private var radioTabActive = false
@@ -144,24 +145,51 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         WindowInsetsHelper.applySystemBarPadding(
             root = binding.drawerLayout,
             topView = binding.appBar,
-            bottomView = binding.miniPlayer,
+            bottomView = binding.bottomNav,
             applyHorizontalOnRoot = true
         )
         WindowInsetsHelper.applyTopInset(binding.navigationView.getHeaderView(0))
         WindowInsetsHelper.useLightSystemBarIcons(this, lightIcons = false)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.contentHost) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.contentHost) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.bottomMargin = dp(60) + bars.bottom
-                v.layoutParams = lp
-            }
+            // Keep scroll/list bottom padding clear of floating mini-player + bottom nav + gesture bar
+            val bottomClear = dp(136) + bars.bottom
+            binding.pageContainer.setPadding(
+                binding.pageContainer.paddingLeft,
+                binding.pageContainer.paddingTop,
+                binding.pageContainer.paddingRight,
+                bottomClear
+            )
+            binding.rvMainList.setPadding(
+                binding.rvMainList.paddingLeft,
+                binding.rvMainList.paddingTop,
+                binding.rvMainList.paddingRight,
+                bottomClear
+            )
             (binding.fabNewPlaylist.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.bottomMargin = dp(76) + bars.bottom
+                lp.bottomMargin = dp(142) + bars.bottom
                 binding.fabNewPlaylist.layoutParams = lp
             }
             insets
+        }
+
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            if (ignoreBottomNavCallback) return@setOnItemSelectedListener true
+            when (item.itemId) {
+                R.id.bnav_home -> { currentScreen = "listen_now"; binding.navigationView.setCheckedItem(R.id.nav_listen_now); renderCurrentScreen() }
+                R.id.bnav_library -> { currentScreen = "library"; binding.navigationView.setCheckedItem(R.id.nav_library); renderCurrentScreen() }
+                R.id.bnav_radio -> {
+                    currentScreen = "mixes"
+                    radioTabActive = true
+                    binding.navigationView.setCheckedItem(R.id.nav_mixes)
+                    renderCurrentScreen()
+                    if (radioStations.isEmpty() && !radioLoading) loadRadioCategory(radioCategorySpec)
+                }
+                R.id.bnav_settings -> { currentScreen = "settings"; binding.navigationView.setCheckedItem(R.id.nav_settings); renderCurrentScreen() }
+            }
+            true
         }
 
         applyThemeColors()
@@ -375,8 +403,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
 
     private fun applyThemeColors() {
         val bg = db.getWindowBgColorInt()
-        val bar = if (db.amoledBlack) Color.BLACK else Color.parseColor("#1D1D20")
-        val mini = if (db.amoledBlack) Color.parseColor("#0A0A0C") else Color.parseColor("#232327")
+        val bar = if (db.amoledBlack) Color.BLACK else Color.parseColor("#131318")
+        val mini = if (db.amoledBlack) Color.parseColor("#0E0E12") else Color.parseColor("#202028")
+        val navBg = if (db.amoledBlack) Color.BLACK else Color.parseColor("#121217")
         val accent = db.getAccentColorInt()
 
         binding.drawerLayout.setBackgroundColor(bg)
@@ -385,11 +414,25 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         binding.toolbar.setBackgroundColor(bar)
         binding.tabLayout.setBackgroundColor(bar)
         binding.tabLayout.setSelectedTabIndicatorColor(accent)
-        binding.miniPlayer.setBackgroundColor(mini)
+        binding.miniPlayer.background = ResponsiveUi.roundedBg(
+            mini,
+            dp(16).toFloat(),
+            Color.parseColor("#26FFFFFF"),
+            1
+        )
         binding.miniProgress.progressTintList = android.content.res.ColorStateList.valueOf(accent)
         binding.fabNewPlaylist.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+        binding.bottomNav.setBackgroundColor(navBg)
+        val navColors = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(accent, Color.parseColor("#9A9AA6"))
+        )
+        binding.bottomNav.itemIconTintList = navColors
+        binding.bottomNav.itemTextColor = navColors
+        @Suppress("DEPRECATION")
         window.statusBarColor = bar
-        window.navigationBarColor = mini
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = navBg
     }
 
     private fun requestAudioPermissionIfNeeded() {
@@ -477,13 +520,23 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         binding.fabNewPlaylist.visibility = if (currentScreen == "library" && currentLibTab == 0) View.VISIBLE else View.GONE
 
         binding.tvToolbarTitle.text = when (currentScreen) {
-            "listen_now" -> "Listen Now"
+            "listen_now" -> "PLAY"
             "recents" -> "Recents"
             "library" -> "My Library"
             "mixes" -> "Mixes & Radio"
             "settings" -> "Settings"
             else -> "PLAY"
         }
+
+        // Keep Bottom Navigation Bar synced without firing recursive listener
+        ignoreBottomNavCallback = true
+        binding.bottomNav.selectedItemId = when (currentScreen) {
+            "library" -> R.id.bnav_library
+            "mixes" -> R.id.bnav_radio
+            "settings" -> R.id.bnav_settings
+            else -> R.id.bnav_home
+        }
+        ignoreBottomNavCallback = false
 
         when (currentScreen) {
             "listen_now" -> renderListenNow()
@@ -493,6 +546,11 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             "settings" -> renderSettings()
         }
     }
+
+    private fun pagePadH(): Int = resources.getDimensionPixelSize(R.dimen.page_pad_h)
+    private fun listBottomPad(): Int = binding.rvMainList.paddingBottom.coerceAtLeast(
+        resources.getDimensionPixelSize(R.dimen.list_bottom_pad)
+    )
 
     private fun showScrollMode() {
         binding.scrollView.visibility = View.VISIBLE
@@ -507,54 +565,233 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     }
 
     private fun addSectionHeader(text: String) {
+        val ph = pagePadH()
         binding.pageContainer.addView(TextView(this).apply {
             this.text = text
-            setTextColor(Color.parseColor("#F3F3F5"))
-            textSize = 15f
+            setTextColor(Color.WHITE)
+            textSize = 17f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(dp(16), dp(18), dp(16), dp(8))
+            setPadding(ph, dp(20), ph, dp(10))
         })
     }
 
     private fun renderListenNow() {
         showScrollMode()
+        val accent = db.getAccentColorInt()
+        val ph = pagePadH()
+        val span = ResponsiveUi.gridSpanCount(this)
+        val quickSpan = ResponsiveUi.quickGridSpanCount(this)
+
+        // 1. Universal Time-of-Day Greeting Header
+        binding.pageContainer.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ph, dp(16), ph, dp(6))
+            addView(TextView(this@MainActivity).apply {
+                text = ResponsiveUi.greetingForNow()
+                setTextColor(Color.WHITE)
+                textSize = if (ResponsiveUi.isTablet(this@MainActivity)) 28f else 24f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "${repo.allTracks.size} tracks ready · Offline & Live Radio"
+                setTextColor(Color.parseColor("#B4B4BE"))
+                textSize = 13f
+                setPadding(0, dp(2), 0, 0)
+            })
+        })
+
+        // 2. Quick Action Pills (accessible across all ages & listening styles)
+        val actionsScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(ph, dp(10), ph, dp(4))
+            clipToPadding = false
+        }
+        val actionsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun quickActionPill(label: String, highlighted: Boolean = false, onClick: () -> Unit): TextView = TextView(this).apply {
+            text = label
+            textSize = 12.5f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(15), dp(9), dp(15), dp(9))
+            background = if (highlighted) {
+                ResponsiveUi.roundedBg(accent, dp(20).toFloat())
+            } else {
+                ResponsiveUi.roundedBg(Color.parseColor("#1D1D26"), dp(20).toFloat(), Color.parseColor("#22FFFFFF"), 1)
+            }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener { onClick() }
+        }
+        actionsRow.addView(quickActionPill("▶ Shuffle All", highlighted = true) {
+            service?.playQueue(repo.buildLuckyMix(), 0, "Shuffled Library")
+            startActivity(Intent(this, NowPlayingActivity::class.java))
+        })
+        actionsRow.addView(quickActionPill("↻ Scan Audio") { triggerFullDeviceScan() })
+        actionsRow.addView(quickActionPill("● Live Radio") {
+            currentScreen = "mixes"; radioTabActive = true; renderCurrentScreen()
+            if (radioStations.isEmpty() && !radioLoading) loadRadioCategory(radioCategorySpec)
+        })
+        actionsRow.addView(quickActionPill("Equalizer") { startActivity(Intent(this, EqualizerActivity::class.java)) })
+        actionsRow.addView(quickActionPill("Favorites") { DetailActivity.open(this, "auto", "auto-thumbs") })
+        actionsScroll.addView(actionsRow)
+        binding.pageContainer.addView(actionsScroll)
+
+        // 3. Quick Resume Compact Tile Grid (universally intuitive Spotify-style jump-in!)
+        val albums = repo.getAlbums()
+        val quickItems = buildList {
+            albums.take(quickSpan * 2).forEach { a ->
+                add(Triple(a.name, a.artUri ?: "", a.fallbackArtRes))
+            }
+        }
+        if (quickItems.isNotEmpty()) {
+            val quickGrid = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ph - dp(4), dp(10), ph - dp(4), 0)
+            }
+            quickItems.chunked(quickSpan).forEach { rowItems ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                rowItems.forEach { (albumName, art, fbRes) ->
+                    val tile = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = ResponsiveUi.roundedBg(
+                            db.getCardBgColorInt(), dp(12).toFloat(), Color.parseColor("#18FFFFFF"), 1
+                        )
+                        layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f).apply {
+                            setMargins(dp(4), dp(4), dp(4), dp(4))
+                        }
+                        isClickable = true; isFocusable = true
+                        setOnClickListener { DetailActivity.open(this@MainActivity, "album", albumName) }
+                        addView(com.google.android.material.card.MaterialCardView(this@MainActivity).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
+                            radius = dp(12).toFloat()
+                            cardElevation = 0f
+                            addView(ImageView(this@MainActivity).apply {
+                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                                ArtworkLoader.loadInto(this, art.ifBlank { null }, fbRes, maxDimPx = 180)
+                            })
+                        })
+                        addView(TextView(this@MainActivity).apply {
+                            text = albumName
+                            setTextColor(Color.WHITE)
+                            textSize = 12.5f
+                            maxLines = 2
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setTypeface(typeface, android.graphics.Typeface.BOLD)
+                            setPadding(dp(10), 0, dp(8), 0)
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        })
+                    }
+                    row.addView(tile)
+                }
+                repeat(quickSpan - rowItems.size) {
+                    row.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) }
+                    })
+                }
+                quickGrid.addView(row)
+            }
+            binding.pageContainer.addView(quickGrid)
+        }
+
+        // 4. Universal Genre & Mood Explorer (appeals to every listener!)
+        addSectionHeader("Explore by mood & genre")
+        val moodScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(ph, 0, ph, dp(2))
+            clipToPadding = false
+        }
+        val moodRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val universalMoods = listOf(
+            "India" to "country:IN",
+            "Bollywood" to "tag:bollywood",
+            "Pop" to "tag:pop",
+            "Rock" to "tag:rock",
+            "Lo-Fi" to "tag:lofi",
+            "Classical" to "tag:classical",
+            "Jazz" to "tag:jazz",
+            "Chill" to "tag:chill",
+            "Tamil" to "tag:tamil",
+            "Telugu" to "tag:telugu",
+            "Ambient" to "tag:ambient",
+            "Acoustic" to "tag:acoustic"
+        )
+        universalMoods.forEach { (label, spec) ->
+            moodRow.addView(TextView(this).apply {
+                text = label
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#E8E8F0"))
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = ResponsiveUi.roundedBg(
+                    Color.parseColor("#1D1D26"), dp(18).toFloat(), Color.parseColor("#22FFFFFF"), 1
+                )
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    currentScreen = "mixes"
+                    radioTabActive = true
+                    renderCurrentScreen()
+                    loadRadioCategory(spec)
+                }
+            })
+        }
+        moodScroll.addView(moodRow)
+        binding.pageContainer.addView(moodScroll)
+
+        // 5. Modern Hero "I'm Feeling Lucky" Mix Card (dynamic accent gradient)
         val lucky = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_lucky_card)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = ResponsiveUi.heroGradientBg(accent, dp(20).toFloat())
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(dp(16), dp(14), dp(16), dp(4))
+                setMargins(ph, dp(16), ph, dp(2))
             }
             setOnClickListener {
                 service?.playQueue(repo.buildLuckyMix(), 0, "I'm Feeling Lucky Mix")
                 startActivity(Intent(this@MainActivity, NowPlayingActivity::class.java))
             }
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_dice)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) }
+            })
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(this@MainActivity).apply {
+                    text = getString(R.string.feeling_lucky)
+                    setTextColor(Color.WHITE)
+                    textSize = 17f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Instant mix tailored from your ${repo.allTracks.size} tracks"
+                    setTextColor(Color.parseColor("#E6FFFFFF"))
+                    textSize = 12.5f
+                    setPadding(0, dp(2), 0, 0)
+                })
+            })
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_play)
+                setColorFilter(accent)
+                background = ResponsiveUi.roundedBg(Color.WHITE, dp(22).toFloat())
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+            })
         }
-        lucky.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_dice)
-            setColorFilter(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(14) }
-        })
-        lucky.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(this@MainActivity).apply {
-                text = getString(R.string.feeling_lucky); setTextColor(Color.WHITE); textSize = 16f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "${repo.allTracks.size} offline tracks · tap Mixes & Radio for Live Radio"; setTextColor(Color.parseColor("#DDFFFFFF")); textSize = 12f
-            })
-        })
         binding.pageContainer.addView(lucky)
 
-        addSectionHeader("Recent activity")
-        val albums = repo.getAlbums()
+        // 6. Responsive Multi-Column Album Showcase
+        addSectionHeader("Albums & collections")
         val albumGrid = RecyclerView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            layoutManager = GridLayoutManager(this@MainActivity, 2)
+            layoutManager = GridLayoutManager(this@MainActivity, span)
             isNestedScrollingEnabled = false
-            setPadding(dp(7), 0, dp(7), 0)
+            setPadding(ph - dp(5), 0, ph - dp(5), 0)
             adapter = CardGridAdapter(
                 albums.map { CardModel(it.name, it.name, it.artist, it.artUri, it.fallbackArtRes) },
                 onClick = { DetailActivity.open(this@MainActivity, "album", it.id) },
@@ -563,6 +800,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
         binding.pageContainer.addView(albumGrid)
 
+        // 7. Top Tracks in Library
         addSectionHeader("Top tracks in your library")
         val top = repo.allTracks.sortedByDescending { it.playCount }
         val trackRv = RecyclerView(this).apply {
@@ -582,9 +820,11 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     }
 
     private fun renderRecents() {
-        showRecyclerMode(2)
+        val span = ResponsiveUi.gridSpanCount(this)
+        val ph = pagePadH()
+        showRecyclerMode(span)
         val albums = repo.getAlbums()
-        binding.rvMainList.setPadding(dp(7), dp(10), dp(7), dp(88))
+        binding.rvMainList.setPadding(ph - dp(5), dp(12), ph - dp(5), listBottomPad())
         binding.rvMainList.adapter = CardGridAdapter(
             albums.map { CardModel(it.name, it.name, it.artist, it.artUri, it.fallbackArtRes) },
             onClick = { DetailActivity.open(this, "album", it.id) },
@@ -593,10 +833,13 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     }
 
     private fun renderLibraryTab() {
+        val span = ResponsiveUi.gridSpanCount(this)
+        val ph = pagePadH()
+        val bp = listBottomPad()
         when (currentLibTab) {
             0 -> {
-                showRecyclerMode(2)
-                binding.rvMainList.setPadding(dp(7), dp(10), dp(7), dp(88))
+                showRecyclerMode(span)
+                binding.rvMainList.setPadding(ph - dp(5), dp(12), ph - dp(5), bp)
                 val autos = repo.getAutoPlaylists()
                 val users = repo.getUserPlaylists()
                 val cards = (autos + users).map { pl ->
@@ -628,9 +871,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 )
             }
             1 -> {
-                showRecyclerMode(2)
+                showRecyclerMode(span)
                 val artists = repo.getArtists()
-                binding.rvMainList.setPadding(dp(7), dp(10), dp(7), dp(88))
+                binding.rvMainList.setPadding(ph - dp(5), dp(12), ph - dp(5), bp)
                 binding.rvMainList.adapter = CardGridAdapter(
                     artists.map { CardModel(it.name, it.name, "${it.albumCount} albums · ${it.tracks.size} songs", it.artUri, it.fallbackArtRes) },
                     onClick = { DetailActivity.open(this, "artist", it.id) },
@@ -638,9 +881,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 )
             }
             2 -> {
-                showRecyclerMode(2)
+                showRecyclerMode(span)
                 val albums = repo.getAlbums()
-                binding.rvMainList.setPadding(dp(7), dp(10), dp(7), dp(88))
+                binding.rvMainList.setPadding(ph - dp(5), dp(12), ph - dp(5), bp)
                 binding.rvMainList.adapter = CardGridAdapter(
                     albums.map { CardModel(it.name, it.name, it.artist, it.artUri, it.fallbackArtRes) },
                     onClick = { DetailActivity.open(this, "album", it.id) },
@@ -650,7 +893,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             3 -> {
                 showRecyclerMode(1)
                 val songs = repo.allTracks.sortedBy { it.title.lowercase() }
-                binding.rvMainList.setPadding(0, 0, 0, dp(88))
+                binding.rvMainList.setPadding(0, dp(6), 0, bp)
                 binding.rvMainList.adapter = TrackAdapter(
                     songs, service?.currentTrack()?.id,
                     onClick = { _, pos ->
@@ -661,9 +904,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 )
             }
             4 -> {
-                showRecyclerMode(2)
+                showRecyclerMode(span)
                 val genres = repo.getGenres()
-                binding.rvMainList.setPadding(dp(7), dp(10), dp(7), dp(88))
+                binding.rvMainList.setPadding(ph - dp(5), dp(12), ph - dp(5), bp)
                 binding.rvMainList.adapter = CardGridAdapter(
                     genres.map { CardModel(it.name, it.name, "${it.tracks.size} songs", it.artUri, it.fallbackArtRes) },
                     onClick = { DetailActivity.open(this, "genre", it.id) },
@@ -671,9 +914,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 )
             }
             5 -> { // FOLDERS!
-                showRecyclerMode(2)
+                showRecyclerMode(span)
                 val folders = repo.getFolders()
-                binding.rvMainList.setPadding(dp(7), dp(10), dp(7), dp(88))
+                binding.rvMainList.setPadding(ph - dp(5), dp(12), ph - dp(5), bp)
                 binding.rvMainList.adapter = CardGridAdapter(
                     folders.map { CardModel(it.name, it.name, "${it.tracks.size} songs · Folder", it.artUri, it.fallbackArtRes) },
                     onClick = { DetailActivity.open(this, "folder", it.id) },
@@ -731,22 +974,26 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         showScrollMode()
         val accent = db.getAccentColorInt()
 
-        // Segmented toggle: OFFLINE MIXES | LIVE RADIO
+        // Segmented pill toggle: OFFLINE MIXES | LIVE RADIO
+        val ph = pagePadH()
+        val span = ResponsiveUi.gridSpanCount(this)
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(12), dp(12), dp(12), dp(6))
+            background = ResponsiveUi.roundedBg(Color.parseColor("#1A1A22"), dp(16).toFloat(), Color.parseColor("#1EFFFFFF"), 1)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(ph, dp(14), ph, dp(6))
+            }
         }
         fun segBtn(label: String, active: Boolean, onClick: () -> Unit): TextView = TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
             textSize = 12.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(if (active) Color.WHITE else Color.parseColor("#A9A9B2"))
-            setBackgroundColor(if (active) accent else Color.parseColor("#242429"))
+            setTextColor(if (active) Color.WHITE else Color.parseColor("#A9A9B8"))
+            background = if (active) ResponsiveUi.roundedBg(accent, dp(12).toFloat()) else null
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(4), 0, dp(4), 0)
-            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { onClick() }
         }
         seg.addView(segBtn("OFFLINE MIXES", !radioTabActive) {
@@ -764,9 +1011,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             val genres = repo.getGenres()
             val grid = RecyclerView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                layoutManager = GridLayoutManager(this@MainActivity, 2)
+                layoutManager = GridLayoutManager(this@MainActivity, span)
                 isNestedScrollingEnabled = false
-                setPadding(dp(7), 0, dp(7), dp(12))
+                setPadding(ph - dp(5), 0, ph - dp(5), dp(16))
                 adapter = CardGridAdapter(
                     genres.map { CardModel(it.name, "${it.name} Mix", "Offline instant radio", it.artUri, it.fallbackArtRes) },
                     onClick = { m ->
@@ -888,9 +1135,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
         val grid = RecyclerView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            layoutManager = GridLayoutManager(this@MainActivity, 2)
+            layoutManager = GridLayoutManager(this@MainActivity, span)
             isNestedScrollingEnabled = false
-            setPadding(dp(7), 0, dp(7), dp(16))
+            setPadding(ph - dp(5), 0, ph - dp(5), dp(16))
             adapter = CardGridAdapter(
                 stationCards,
                 onClick = { m ->
@@ -920,7 +1167,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         val matches = if (q.isEmpty()) repo.allTracks else repo.allTracks.filter {
             "${it.title} ${it.artist} ${it.album} ${it.genre} ${it.folder}".lowercase().contains(q)
         }
-        binding.rvMainList.setPadding(0, 0, 0, dp(88))
+        binding.rvMainList.setPadding(0, dp(6), 0, listBottomPad())
         binding.rvMainList.adapter = TrackAdapter(
             matches, service?.currentTrack()?.id,
             onClick = { _, pos ->
@@ -931,137 +1178,201 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         )
     }
 
-    private fun addSettingRow(title: String, subtitle: String, accentText: Boolean = false, onClick: () -> Unit) {
+    private fun newSettingsCard(): LinearLayout {
+        val ph = pagePadH()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ResponsiveUi.roundedBg(db.getCardBgColorInt(), dp(16).toFloat(), Color.parseColor("#18FFFFFF"), 1)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(ph, 0, ph, dp(4))
+            }
+        }
+    }
+
+    private fun addCardDivider(card: LinearLayout) {
+        card.addView(View(this).apply {
+            setBackgroundColor(Color.parseColor("#14FFFFFF"))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+                setMargins(dp(16), 0, dp(16), 0)
+            }
+        })
+    }
+
+    private fun addSettingRow(
+        card: LinearLayout,
+        title: String,
+        subtitle: String,
+        accentText: Boolean = false,
+        onClick: () -> Unit
+    ) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(13), dp(16), dp(13))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             isClickable = true; isFocusable = true
+            val tv = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            foreground = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, tv.resourceId)
             setOnClickListener { onClick() }
             addView(TextView(this@MainActivity).apply {
                 text = title
-                setTextColor(if (accentText) db.getAccentColorInt() else Color.parseColor("#F3F3F5"))
+                setTextColor(if (accentText) db.getAccentColorInt() else Color.WHITE)
                 textSize = 14.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
             })
             addView(TextView(this@MainActivity).apply {
                 text = subtitle
-                setTextColor(Color.parseColor("#A9A9B2"))
+                setTextColor(Color.parseColor("#B4B4BE"))
                 textSize = 12f
+                setPadding(0, dp(2), 0, 0)
             })
         }
-        binding.pageContainer.addView(row)
+        card.addView(row)
+    }
+
+    private fun addSwitchRow(
+        card: LinearLayout,
+        title: String,
+        subtitle: String,
+        checked: Boolean,
+        onToggle: (Boolean) -> Unit
+    ) {
+        card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    setTextColor(Color.WHITE)
+                    textSize = 14.5f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = subtitle
+                    setTextColor(Color.parseColor("#B4B4BE"))
+                    textSize = 12f
+                    setPadding(0, dp(2), 0, 0)
+                })
+            })
+            addView(SwitchMaterial(this@MainActivity).apply {
+                isChecked = checked
+                setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
+            })
+        })
     }
 
     private fun renderSettings() {
         showScrollMode()
+
         addSectionHeader("Appearance")
-        addSettingRow("Theme Accent Color", "Current: ${db.themeAccent.replaceFirstChar { it.uppercase() }}") {
+        val appearCard = newSettingsCard()
+        val accentLabel = when (db.themeAccent) {
+            "play" -> "PLAY Red"
+            "emerald" -> "Emerald Green"
+            "sapphire" -> "Sapphire Blue"
+            "gold" -> "Studio Gold"
+            else -> "Classic Orange"
+        }
+        addSettingRow(appearCard, "Theme Accent Color", "Current: $accentLabel · 5 universal presets") {
             FeatureDialogs.showThemePicker(this) { applyThemeColors(); renderSettings() }
         }
-        val amoledRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                addView(TextView(this@MainActivity).apply { text = "Pure AMOLED Black"; setTextColor(Color.parseColor("#F3F3F5")); textSize = 14.5f })
-                addView(TextView(this@MainActivity).apply { text = "True #000000 background for OLED battery savings"; setTextColor(Color.parseColor("#A9A9B2")); textSize = 12f })
-            })
-            addView(SwitchMaterial(this@MainActivity).apply {
-                isChecked = db.amoledBlack
-                setOnCheckedChangeListener { _, checked -> db.amoledBlack = checked; applyThemeColors() }
-            })
+        addCardDivider(appearCard)
+        addSwitchRow(appearCard, "Pure AMOLED Black", "True #000000 canvas for OLED battery savings", db.amoledBlack) { checked ->
+            db.amoledBlack = checked; applyThemeColors(); renderSettings()
         }
-        binding.pageContainer.addView(amoledRow)
-
-        val tintRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                addView(TextView(this@MainActivity).apply { text = "Dynamic Now Playing Tint"; setTextColor(Color.parseColor("#F3F3F5")); textSize = 14.5f })
-                addView(TextView(this@MainActivity).apply { text = "Extract album-art palette colors on Now Playing"; setTextColor(Color.parseColor("#A9A9B2")); textSize = 12f })
-            })
-            addView(SwitchMaterial(this@MainActivity).apply {
-                isChecked = db.dynamicTintEnabled
-                setOnCheckedChangeListener { _, checked -> db.dynamicTintEnabled = checked }
-            })
+        addCardDivider(appearCard)
+        addSwitchRow(appearCard, "Dynamic Now Playing Tint", "Extract album-art palette colors on Now Playing", db.dynamicTintEnabled) { checked ->
+            db.dynamicTintEnabled = checked
         }
-        binding.pageContainer.addView(tintRow)
+        binding.pageContainer.addView(appearCard)
 
         addSectionHeader("Audio & Playback")
-        addSettingRow("Equalizer & Per-Output Profiles", "Separate EQ for Speaker, Wired, and Bluetooth", accentText = true) {
+        val audioCard = newSettingsCard()
+        addSettingRow(audioCard, "Equalizer & Per-Output Profiles", "Separate EQ for Speaker, Wired, and Bluetooth", accentText = true) {
             startActivity(Intent(this, EqualizerActivity::class.java))
         }
-        addSettingRow("Crossfade", if (db.crossfadeSec == 0) "Off (Gapless)" else "${db.crossfadeSec}s smooth volume ramp") {
+        addCardDivider(audioCard)
+        addSettingRow(audioCard, "Crossfade", if (db.crossfadeSec == 0) "Off (Gapless)" else "${db.crossfadeSec}s smooth volume ramp") {
             FeatureDialogs.showCrossfadeDialog(this)
         }
-        addSettingRow("Playback Speed", "Current: ${db.playbackSpeed}×") {
+        addCardDivider(audioCard)
+        addSettingRow(audioCard, "Playback Speed", "Current: ${db.playbackSpeed}×") {
             FeatureDialogs.showPlaybackSpeedDialog(this, service)
         }
-        addSettingRow("Keep Playing in Background (Battery Settings)", "Set PLAY to Unrestricted for non-stop background audio", accentText = true) {
+        addCardDivider(audioCard)
+        addSettingRow(audioCard, "Keep Playing in Background (Battery)", "Set PLAY to Unrestricted for non-stop audio", accentText = true) {
             runCatching {
                 startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }.onFailure {
                 Toast.makeText(this, "Open App Info → Battery → Unrestricted", Toast.LENGTH_LONG).show()
             }
         }
+        binding.pageContainer.addView(audioCard)
 
         addSectionHeader("Library, Filters & Backup")
+        val libCard = newSettingsCard()
         addSettingRow(
+            libCard,
             "Scan All Audio Files on Device",
             "Finds music, recordings, downloads, WhatsApp & Telegram audio and opens SONGS",
             accentText = true
         ) {
             triggerFullDeviceScan()
         }
+        addCardDivider(libCard)
         val filterMin = if (db.minDurationSec == 0) "All durations (0s min)" else "Min ${db.minDurationSec}s"
         val filterFolders = if (db.hiddenFolders.isEmpty()) "all folders visible" else "${db.hiddenFolders.size} hidden folders"
         val includeMode = if (db.includeAllAudioFiles) "all audio" else "music only"
-        addSettingRow("Smart Library Filters", "$filterMin · $includeMode · $filterFolders") {
+        addSettingRow(libCard, "Smart Library Filters", "$filterMin · $includeMode · $filterFolders") {
             FeatureDialogs.showSmartFiltersDialog(this) { refreshDrawerStats(); renderSettings() }
         }
-        addSettingRow("Import Specific Audio Files", "MP3, FLAC, M4A, WAV, OGG, AAC, OPUS") {
+        addCardDivider(libCard)
+        addSettingRow(libCard, "Import Specific Audio Files", "MP3, FLAC, M4A, WAV, OGG, AAC, OPUS") {
             importPicker.launch(arrayOf("audio/*"))
         }
-        addSettingRow("Listening Stats (PLAY Replay)", "Total plays, top artists, top tracks, unplayed gems") {
+        addCardDivider(libCard)
+        addSettingRow(libCard, "Listening Stats (PLAY Replay)", "Total plays, top artists, top tracks, unplayed gems") {
             FeatureDialogs.showListeningStats(this)
         }
-        addSettingRow("Export Backup (.json)", "Save playlists, ratings, and favorite radio stations") {
+        addCardDivider(libCard)
+        addSettingRow(libCard, "Export Backup (.json)", "Save playlists, ratings, and favorite radio stations") {
             backupExportPicker.launch("play_backup_${System.currentTimeMillis()}.json")
         }
-        addSettingRow("Restore Backup (.json)", "Restore from a previous PLAY backup file") {
+        addCardDivider(libCard)
+        addSettingRow(libCard, "Restore Backup (.json)", "Restore from a previous PLAY backup file") {
             backupImportPicker.launch(arrayOf("application/json", "text/*"))
         }
+        binding.pageContainer.addView(libCard)
 
         addSectionHeader("Updates & About")
-        val autoUpdateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                addView(TextView(this@MainActivity).apply { text = "Auto-Check for Updates"; setTextColor(Color.parseColor("#F3F3F5")); textSize = 14.5f })
-                addView(TextView(this@MainActivity).apply { text = "Check GitHub Releases automatically for new PLAY APKs"; setTextColor(Color.parseColor("#A9A9B2")); textSize = 12f })
-            })
-            addView(SwitchMaterial(this@MainActivity).apply {
-                isChecked = db.autoCheckUpdates
-                setOnCheckedChangeListener { _, checked -> db.autoCheckUpdates = checked }
-            })
+        val aboutCard = newSettingsCard()
+        addSwitchRow(
+            aboutCard,
+            "Auto-Check for Updates",
+            "Check GitHub Releases automatically for new PLAY APKs",
+            db.autoCheckUpdates
+        ) { checked ->
+            db.autoCheckUpdates = checked
         }
-        binding.pageContainer.addView(autoUpdateRow)
+        addCardDivider(aboutCard)
         addSettingRow(
+            aboutCard,
             "Check for Updates Now",
             "Current version: v${AppUpdater.installedVersionName(this)} · Downloads & installs latest APK",
             accentText = true
         ) {
             checkForUpdates(manual = true)
         }
+        addCardDivider(aboutCard)
         addSettingRow(
+            aboutCard,
             "PLAY v${AppUpdater.installedVersionName(this)}",
-            "Offline local library + free Live Internet Radio (Radio Browser) · Zero ads, zero tracking"
+            "Universal dark player · Offline library + free Live Radio (Radio Browser) · Zero ads"
         ) {}
-        addSettingRow("Creator", "Sai sandeep Dinakari", accentText = true) {}
+        addCardDivider(aboutCard)
+        addSettingRow(aboutCard, "Creator", "Sai sandeep Dinakari", accentText = true) {}
+        binding.pageContainer.addView(aboutCard)
     }
 
     override fun onStart() {

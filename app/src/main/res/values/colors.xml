@@ -6,21 +6,24 @@
     <color name="gpm_orange_light">#FF7043</color>
     <color name="gpm_orange_tint">#29FF5722</color>
 
-    <color name="bg_window">#121212</color>
-    <color name="bg_appbar">#1D1D20</color>
-    <color name="bg_status">#141416</color>
-    <color name="bg_drawer">#18181B</color>
-    <color name="bg_card">#1E1E21</color>
-    <color name="bg_elevated">#252529</color>
-    <color name="bg_sheet">#202024</color>
-    <color name="bg_mini_player">#232327</color>
-    <color name="bg_np_default">#161618</color>
-    <color name="bg_np_deck_default">#211B18</color>
-    <color name="divider">#2F2F35</color>
+    <!-- Flagship neutral dark palette that flatters every genre & album art -->
+    <color name="bg_window">#0D0D10</color>
+    <color name="bg_appbar">#131318</color>
+    <color name="bg_status">#0D0D10</color>
+    <color name="bg_drawer">#141419</color>
+    <color name="bg_card">#1A1A21</color>
+    <color name="bg_elevated">#23232C</color>
+    <color name="bg_sheet">#1C1C23</color>
+    <color name="bg_mini_player">#202028</color>
+    <color name="bg_bottom_nav">#121217</color>
+    <color name="bg_np_default">#111115</color>
+    <color name="bg_np_deck_default">#1A181C</color>
+    <color name="divider">#2A2A34</color>
+    <color name="stroke_subtle">#1EFFFFFF</color>
 
-    <color name="text_primary">#F3F3F5</color>
-    <color name="text_secondary">#A9A9B2</color>
-    <color name="text_muted">#76767F</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#B4B4BE</color>
+    <color name="text_muted">#7E7E8A</color>
     <color name="white">#FFFFFF</color>
-    <color name="danger">#EF9A9A</color>
+    <color name="danger">#FF8A80</color>
 </resources>

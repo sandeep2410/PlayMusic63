@@ -3,23 +3,25 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="5dp"
+    android:layout_margin="@dimen/card_margin"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     app:cardBackgroundColor="@color/bg_card"
-    app:cardCornerRadius="2dp"
-    app:cardElevation="2dp">
+    app:cardCornerRadius="@dimen/card_radius"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/stroke_subtle"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <FrameLayout
+        <com.playmusic63.offline.ui.views.SquareFrameLayout
             android:layout_width="match_parent"
-            android:layout_height="156dp"
-            android:background="#26262C">
+            android:layout_height="wrap_content"
+            android:background="#202028">
 
             <ImageView
                 android:id="@+id/ivCardArt"
@@ -46,29 +48,36 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- Subtle bottom vignette so play FAB pops cleanly on bright album covers -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_gravity="bottom"
+                android:background="#33000000" />
+
             <ImageButton
                 android:id="@+id/btnCardPlay"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="@dimen/card_play_size"
+                android:layout_height="@dimen/card_play_size"
                 android:layout_gravity="bottom|end"
-                android:layout_margin="8dp"
+                android:layout_margin="10dp"
                 android:background="@drawable/bg_circle_orange"
                 android:contentDescription="Play"
-                android:elevation="4dp"
+                android:elevation="6dp"
                 android:padding="8dp"
                 android:src="@drawable/ic_play"
                 app:tint="@color/white" />
-        </FrameLayout>
+        </com.playmusic63.offline.ui.views.SquareFrameLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="2dp"
-            android:paddingBottom="9dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="11dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -96,13 +105,13 @@
                     android:maxLines="1"
                     android:text="Subtitle"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <ImageButton
                 android:id="@+id/btnCardMore"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="More"
                 android:src="@drawable/ic_more"

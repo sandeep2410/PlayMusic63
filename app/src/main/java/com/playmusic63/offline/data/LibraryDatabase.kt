@@ -356,7 +356,7 @@ class LibraryDatabase(context: Context) :
         get() = prefs.getLong("last_update_check_ms", 0L)
         set(value) = prefs.edit().putLong("last_update_check_ms", value).apply()
 
-    /** "orange" | "play" | "emerald" */
+    /** "orange" | "play" | "emerald" | "sapphire" | "gold" */
     var themeAccent: String
         get() = prefs.getString("theme_accent", "orange") ?: "orange"
         set(value) = prefs.edit().putString("theme_accent", value).apply()
@@ -368,14 +368,16 @@ class LibraryDatabase(context: Context) :
     fun getAccentColorInt(): Int = when (themeAccent) {
         "play" -> android.graphics.Color.parseColor("#E53935")
         "emerald" -> android.graphics.Color.parseColor("#1DB954")
+        "sapphire" -> android.graphics.Color.parseColor("#3B82F6")
+        "gold" -> android.graphics.Color.parseColor("#F59E0B")
         else -> android.graphics.Color.parseColor("#FF5722")
     }
 
     fun getWindowBgColorInt(): Int =
-        android.graphics.Color.parseColor(if (amoledBlack) "#000000" else "#121212")
+        android.graphics.Color.parseColor(if (amoledBlack) "#000000" else "#0D0D10")
 
     fun getCardBgColorInt(): Int =
-        android.graphics.Color.parseColor(if (amoledBlack) "#0E0E10" else "#1E1E21")
+        android.graphics.Color.parseColor(if (amoledBlack) "#0B0B0D" else "#1A1A21")
 
     var eqSettings: EqSettings
         get() = getEqForOutput("default")

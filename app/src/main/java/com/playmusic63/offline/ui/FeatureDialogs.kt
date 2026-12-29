@@ -71,11 +71,13 @@ object FeatureDialogs {
 
     fun showThemePicker(context: Context, onApplied: () -> Unit) {
         val db = PlayMusicApp.instance.db
-        val keys = arrayOf("orange", "play", "emerald")
+        val keys = arrayOf("orange", "play", "emerald", "sapphire", "gold")
         val labels = arrayOf(
-            "Classic Orange (#FF5722)",
-            "PLAY Signature Red (#E53935)",
-            "Emerald Green (#1DB954)"
+            "Classic Orange (#FF5722) · Energetic",
+            "PLAY Signature Red (#E53935) · Bold",
+            "Emerald Green (#1DB954) · Fresh",
+            "Sapphire Blue (#3B82F6) · Universal",
+            "Studio Gold (#F59E0B) · Warm & Acoustic"
         )
         val checked = keys.indexOf(db.themeAccent).coerceAtLeast(0)
         AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)

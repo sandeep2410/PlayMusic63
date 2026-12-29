@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.6.0] — 2026-12-29
+### Added
+- **Universal All-Genre, All-Device Responsive UI Redesign**:
+  - **One-Thumb Bottom Navigation Bar** (`Home` · `Library` · `Radio` · `Settings`) anchored safely above the gesture bar, paired with a **Floating Rounded Mini-Player Pill** (`16dp` corners, subtle hairline glass stroke, `10dp` rounded thumbnail, dynamic accent progress bar).
+  - **Redesigned Home Screen**: Time-of-day greeting (`Good morning / afternoon / evening`), quick action pills (`Shuffle All`, `Scan Audio`, `Live Radio`, `Equalizer`, `Favorites`), Spotify-style **Quick Resume** compact tile grid (`2–4` columns), **Explore by Mood & Genre** strip (`India`, `Bollywood`, `Pop`, `Rock`, `Lo-Fi`, `Classical`, `Jazz`, `Chill`, `Tamil`, `Telugu`, `Ambient`, `Acoustic`), and dynamic accent-gradient **I'm Feeling Lucky** hero card.
+  - **True Responsive Fitting Across Every Screen Size**: Added `SquareFrameLayout` (`1:1` covers on every card & 2×2 playlist collage), `ResponsiveUi` dynamic grid columns (`2` phones → `3` foldables/landscape → `4` tablets → `5` large tablets/desktop), `values-sw600dp/` and `values-sw840dp/` dimension tokens, and a dedicated **tablet side-by-side `layout-sw600dp/activity_now_playing.xml`**.
+  - **Modern Visual Language**: Neutral obsidian surfaces (`#0D0D10` / `#1A1A21`) that flatter every genre's artwork, rounded `14–18dp` cards with subtle glass borders, rounded `24dp` portrait Now Playing transport deck (preserving rounded corners during Palette tinting!), tabular time digits, rounded track thumbnails with active accent pill highlight, **grouped `16dp` rounded Settings cards**, and **one-tap EQ preset chips** above the frequency curve.
+  - **5 Universal Theme Accents**: Added **Sapphire Blue (`#3B82F6`)** and **Studio Gold (`#F59E0B`)** alongside `Classic Orange`, `PLAY Red`, and `Emerald Green`.
+
 ## [v6.5.1] — 2026-12-29
 ### Added
 - **Persistent Release APK Signing** (`app/build.gradle.kts`, `.github/workflows/android-ci.yml`):

@@ -54,12 +54,25 @@ class TrackAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val t = items[position]
         val isActive = t.id == activeTrackId
+        val accent = com.playmusic63.offline.PlayMusicApp.instance.db.getAccentColorInt()
+        val d = holder.itemView.resources.displayMetrics.density
         ArtworkLoader.loadInto(holder.art, t.artUri, t.fallbackArtRes)
         holder.title.text = t.title
-        holder.title.setTextColor(if (isActive) Color.parseColor("#FF7043") else Color.parseColor("#F3F3F5"))
+        holder.title.setTextColor(if (isActive) accent else Color.WHITE)
         holder.sub.text = "${t.artist} · ${t.album}"
-        holder.dur.text = formatDuration(t.durationMs)
-        holder.itemView.setBackgroundColor(if (isActive) Color.parseColor("#18FF5722") else Color.TRANSPARENT)
+        holder.dur.text = if (t.isLiveStream) "LIVE" else formatDuration(t.durationMs)
+        holder.itemView.background = if (isActive) {
+            com.playmusic63.offline.ui.ResponsiveUi.roundedBg(
+                com.playmusic63.offline.ui.ResponsiveUi.withAlpha(accent, 34),
+                12f * d,
+                com.playmusic63.offline.ui.ResponsiveUi.withAlpha(accent, 90),
+                (1 * d).toInt().coerceAtLeast(1)
+            )
+        } else {
+            val tv = android.util.TypedValue()
+            holder.itemView.context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            androidx.core.content.ContextCompat.getDrawable(holder.itemView.context, tv.resourceId)
+        }
         holder.itemView.setOnClickListener { onClick(t, position) }
         holder.more.setOnClickListener { onMore(t) }
     }
@@ -110,6 +123,8 @@ class CardGridAdapter(
             val first = m.collageTracks?.firstOrNull()
             ArtworkLoader.loadInto(holder.art, first?.artUri ?: m.artUri, first?.fallbackArtRes ?: m.fallbackRes)
         }
+        val accent = com.playmusic63.offline.PlayMusicApp.instance.db.getAccentColorInt()
+        holder.play.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
         holder.title.text = m.title
         holder.sub.text = m.subtitle
         holder.more.visibility = if (m.showMore && onMore != null) View.VISIBLE else View.GONE
@@ -160,11 +175,14 @@ class QueueAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val t = items[position]
         val cur = position == currentIndex
+        val accent = com.playmusic63.offline.PlayMusicApp.instance.db.getAccentColorInt()
         ArtworkLoader.loadInto(holder.art, t.artUri, t.fallbackArtRes)
         holder.title.text = t.title
-        holder.title.setTextColor(if (cur) Color.parseColor("#FF7043") else Color.parseColor("#F3F3F5"))
+        holder.title.setTextColor(if (cur) accent else Color.WHITE)
         holder.artist.text = t.artist
-        holder.itemView.setBackgroundColor(if (cur) Color.parseColor("#24FF5722") else Color.TRANSPARENT)
+        holder.itemView.setBackgroundColor(
+            if (cur) com.playmusic63.offline.ui.ResponsiveUi.withAlpha(accent, 38) else Color.TRANSPARENT
+        )
         holder.itemView.setOnClickListener { onClick(holder.bindingAdapterPosition) }
         holder.rm.setOnClickListener { onRemove(holder.bindingAdapterPosition) }
         holder.drag.setOnTouchListener { _, ev ->

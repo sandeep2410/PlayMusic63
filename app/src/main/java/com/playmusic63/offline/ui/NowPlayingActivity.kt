@@ -87,8 +87,9 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         binding = ActivityNowPlayingBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (isLandscape) {
+        val isSideBySide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            ResponsiveUi.isTablet(this)
+        if (isSideBySide) {
             WindowInsetsHelper.applySystemBarPadding(
                 root = binding.npRoot,
                 topView = binding.npTopBar,
@@ -358,15 +359,17 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
 
     private fun animateColors(targetTop: Int, targetDeck: Int) {
         val startTop = (binding.npRoot.background as? ColorDrawable)?.color ?: currentTopColor
-        val startDeck = (binding.npDeck.background as? ColorDrawable)?.color ?: currentDeckColor
+        val startDeck = currentDeckColor
         currentTopColor = targetTop
         currentDeckColor = targetDeck
-        val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val isSideBySide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            ResponsiveUi.isTablet(this)
+        val deckDrawable = binding.npDeck.background as? android.graphics.drawable.GradientDrawable
         ValueAnimator.ofArgb(startTop, targetTop).apply {
             duration = 420L
             addUpdateListener { anim ->
                 val col = anim.animatedValue as Int
-                if (!isLand) binding.npTopBar.setBackgroundColor(col)
+                if (!isSideBySide) binding.npTopBar.setBackgroundColor(col)
                 binding.npRoot.setBackgroundColor(col)
                 @Suppress("DEPRECATION")
                 window.statusBarColor = col
@@ -377,7 +380,11 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             duration = 420L
             addUpdateListener { anim ->
                 val col = anim.animatedValue as Int
-                binding.npDeck.setBackgroundColor(col)
+                if (deckDrawable != null && !isSideBySide) {
+                    (deckDrawable.mutate() as android.graphics.drawable.GradientDrawable).setColor(col)
+                } else {
+                    binding.npDeck.setBackgroundColor(col)
+                }
                 @Suppress("DEPRECATION")
                 window.navigationBarColor = col
             }

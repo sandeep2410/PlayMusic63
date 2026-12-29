@@ -54,10 +54,12 @@ class AlbumSheetAdapter(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER
             )
-            radius = 14f * d
-            cardElevation = 16f * d
+            radius = 18f * d
+            cardElevation = 18f * d
+            strokeWidth = (1 * d).toInt().coerceAtLeast(1)
+            strokeColor = 0x26FFFFFF
             useCompatPadding = false
-            setCardBackgroundColor(0xFF1A1A1E.toInt())
+            setCardBackgroundColor(0xFF1A1A21.toInt())
             setOnClickListener { onTap() }
         }
 
