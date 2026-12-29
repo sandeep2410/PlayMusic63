@@ -43,6 +43,7 @@ import com.google.android.material.tabs.TabLayout
 import com.playmusic63.offline.PlayMusicApp
 import com.playmusic63.offline.R
 import com.playmusic63.offline.audio.PlaybackService
+import com.playmusic63.offline.data.AppUpdater
 import com.playmusic63.offline.data.RadioBrowserClient
 import com.playmusic63.offline.data.Track
 import com.playmusic63.offline.databinding.ActivityMainBinding
@@ -122,10 +123,16 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
     }
 
+    private var openSongsAfterScan = false
+
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        repo.reloadAll(includeMediaStore = true)
-        refreshDrawerStats()
-        renderCurrentScreen()
+        if (repo.hasAudioPermission(this)) {
+            scanDeviceAudio(navigateToSongs = openSongsAfterScan)
+            openSongsAfterScan = false
+        } else {
+            openSongsAfterScan = false
+            Toast.makeText(this, "Allow audio permission to scan device files", Toast.LENGTH_LONG).show()
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -193,7 +200,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 R.id.nav_recents -> { currentScreen = "recents"; renderCurrentScreen() }
                 R.id.nav_library -> { currentScreen = "library"; renderCurrentScreen() }
                 R.id.nav_mixes -> { currentScreen = "mixes"; renderCurrentScreen() }
-                R.id.nav_import -> importPicker.launch(arrayOf("audio/*"))
+                R.id.nav_import -> showScanOrImportDialog()
                 R.id.nav_equalizer -> startActivity(Intent(this, EqualizerActivity::class.java))
                 R.id.nav_sleep_timer -> Dialogs.showSleepTimer(this, service)
                 R.id.nav_settings -> { currentScreen = "settings"; renderCurrentScreen() }
@@ -268,6 +275,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 if (!searchMode) renderCurrentScreen()
             }
         }
+        checkForUpdates(manual = false)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -291,6 +299,78 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     override fun onResume() {
         super.onResume()
         applyThemeColors()
+        AppUpdater.resumePendingInstallIfPermitted(this)
+    }
+
+    private fun showScanOrImportDialog() {
+        val options = arrayOf(
+            "Scan all audio files on device",
+            "Import specific audio files (file picker)"
+        )
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Scan / Import Audio")
+            .setItems(options) { _, which ->
+                if (which == 0) triggerFullDeviceScan()
+                else importPicker.launch(arrayOf("audio/*"))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun triggerFullDeviceScan() {
+        if (!repo.hasAudioPermission(this)) {
+            openSongsAfterScan = true
+            requestAudioPermissionIfNeeded()
+            return
+        }
+        scanDeviceAudio(navigateToSongs = true)
+    }
+
+    private fun scanDeviceAudio(navigateToSongs: Boolean) {
+        Toast.makeText(this, "Scanning all audio files on device…", Toast.LENGTH_SHORT).show()
+        repo.scanDeviceAsync { scannedLocal, _ ->
+            refreshDrawerStats()
+            if (navigateToSongs) {
+                currentScreen = "library"
+                currentLibTab = 3 // SONGS
+                binding.navigationView.setCheckedItem(R.id.nav_library)
+                binding.tabLayout.getTabAt(3)?.select()
+            }
+            renderCurrentScreen()
+            val msg = if (scannedLocal > 0) {
+                "Found $scannedLocal audio file(s) on device"
+            } else {
+                "No local audio files found — showing demo tracks"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        if (!manual && !AppUpdater.shouldRunAutoCheck(db)) return
+        if (manual) {
+            Toast.makeText(this, "Checking for updates…", Toast.LENGTH_SHORT).show()
+        }
+        lifecycleScope.launch {
+            val res = AppUpdater.fetchLatestUpdate(this@MainActivity)
+            db.lastUpdateCheckMs = System.currentTimeMillis()
+            res.onSuccess { info ->
+                if (info != null) {
+                    AppUpdater.showUpdateDialog(this@MainActivity, info) {
+                        lifecycleScope.launch {
+                            AppUpdater.downloadAndInstall(this@MainActivity, info)
+                        }
+                    }
+                } else if (manual) {
+                    val cur = AppUpdater.installedVersionName(this@MainActivity)
+                    Toast.makeText(this@MainActivity, "You're up to date (PLAY v$cur)", Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure { err ->
+                if (manual) {
+                    Toast.makeText(this@MainActivity, "Update check failed: ${err.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     private fun applyThemeColors() {
@@ -354,11 +434,12 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             menu.add("Shuffle all")
             menu.add("Live Radio")
             menu.add("Listening stats (PLAY Replay)")
+            menu.add("Scan all device audio")
             menu.add("Import audio files")
-            menu.add("Rescan device storage")
             menu.add("Smart filters…")
             menu.add("Equalizer")
             menu.add("Sleep timer")
+            menu.add("Check for updates")
             menu.add("Settings")
             setOnMenuItemClickListener { m ->
                 when (m.title.toString()) {
@@ -371,16 +452,14 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                         if (radioStations.isEmpty()) loadRadioCategory(radioCategorySpec)
                     }
                     "Listening stats (PLAY Replay)" -> FeatureDialogs.showListeningStats(this@MainActivity)
+                    "Scan all device audio" -> triggerFullDeviceScan()
                     "Import audio files" -> importPicker.launch(arrayOf("audio/*"))
-                    "Rescan device storage" -> {
-                        repo.reloadAll(true); refreshDrawerStats(); renderCurrentScreen()
-                        Toast.makeText(this@MainActivity, "Library scanned (${repo.allTracks.size} tracks)", Toast.LENGTH_SHORT).show()
-                    }
                     "Smart filters…" -> FeatureDialogs.showSmartFiltersDialog(this@MainActivity) {
                         refreshDrawerStats(); renderCurrentScreen()
                     }
                     "Equalizer" -> startActivity(Intent(this@MainActivity, EqualizerActivity::class.java))
                     "Sleep timer" -> Dialogs.showSleepTimer(this@MainActivity, service)
+                    "Check for updates" -> checkForUpdates(manual = true)
                     "Settings" -> { currentScreen = "settings"; renderCurrentScreen() }
                 }
                 true
@@ -570,7 +649,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             }
             3 -> {
                 showRecyclerMode(1)
-                val songs = repo.allTracks.sortedBy { it.title }
+                val songs = repo.allTracks.sortedBy { it.title.lowercase() }
                 binding.rvMainList.setPadding(0, 0, 0, dp(88))
                 binding.rvMainList.adapter = TrackAdapter(
                     songs, service?.currentTrack()?.id,
@@ -929,10 +1008,20 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
 
         addSectionHeader("Library, Filters & Backup")
-        addSettingRow("Smart Library Filters", "Min ${db.minDurationSec}s · ${db.hiddenFolders.size} hidden folders (WhatsApp, ringtones)") {
+        addSettingRow(
+            "Scan All Audio Files on Device",
+            "Finds music, recordings, downloads, WhatsApp & Telegram audio and opens SONGS",
+            accentText = true
+        ) {
+            triggerFullDeviceScan()
+        }
+        val filterMin = if (db.minDurationSec == 0) "All durations (0s min)" else "Min ${db.minDurationSec}s"
+        val filterFolders = if (db.hiddenFolders.isEmpty()) "all folders visible" else "${db.hiddenFolders.size} hidden folders"
+        val includeMode = if (db.includeAllAudioFiles) "all audio" else "music only"
+        addSettingRow("Smart Library Filters", "$filterMin · $includeMode · $filterFolders") {
             FeatureDialogs.showSmartFiltersDialog(this) { refreshDrawerStats(); renderSettings() }
         }
-        addSettingRow("Import Local Audio Files", "MP3, FLAC, M4A, WAV, OGG, AAC, OPUS") {
+        addSettingRow("Import Specific Audio Files", "MP3, FLAC, M4A, WAV, OGG, AAC, OPUS") {
             importPicker.launch(arrayOf("audio/*"))
         }
         addSettingRow("Listening Stats (PLAY Replay)", "Total plays, top artists, top tracks, unplayed gems") {
@@ -945,8 +1034,33 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             backupImportPicker.launch(arrayOf("application/json", "text/*"))
         }
 
-        addSectionHeader("About")
-        addSettingRow("PLAY v6.4.1", "Offline local library + free Live Internet Radio (Radio Browser) · Zero ads, zero tracking") {}
+        addSectionHeader("Updates & About")
+        val autoUpdateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(this@MainActivity).apply { text = "Auto-Check for Updates"; setTextColor(Color.parseColor("#F3F3F5")); textSize = 14.5f })
+                addView(TextView(this@MainActivity).apply { text = "Check GitHub Releases automatically for new PLAY APKs"; setTextColor(Color.parseColor("#A9A9B2")); textSize = 12f })
+            })
+            addView(SwitchMaterial(this@MainActivity).apply {
+                isChecked = db.autoCheckUpdates
+                setOnCheckedChangeListener { _, checked -> db.autoCheckUpdates = checked }
+            })
+        }
+        binding.pageContainer.addView(autoUpdateRow)
+        addSettingRow(
+            "Check for Updates Now",
+            "Current version: v${AppUpdater.installedVersionName(this)} · Downloads & installs latest APK",
+            accentText = true
+        ) {
+            checkForUpdates(manual = true)
+        }
+        addSettingRow(
+            "PLAY v${AppUpdater.installedVersionName(this)}",
+            "Offline local library + free Live Internet Radio (Radio Browser) · Zero ads, zero tracking"
+        ) {}
         addSettingRow("Creator", "Sai sandeep Dinakari", accentText = true) {}
     }
 

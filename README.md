@@ -85,10 +85,11 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 
 ### Audio, Library & Privacy Engine
 - **Media3 ExoPlayer** foreground `MediaSessionService` with gapless playback, **configurable `0–12s` crossfade**, **`0.5×–2.0×` playback speed**, and headset/noisy-audio handling.
-- **Local Library Scanning** via `MediaStore` (with duration & folder filters) + **SAF multi-file audio importer** (`MP3`, `FLAC`, `M4A`, `WAV`, `OGG`, `AAC`, `OPUS`).
+- **Full Device Audio Scanning** — Auto-scans on launch when permitted, sweeps both `MediaStore.Audio.Media` and `MediaStore.Files` (no `IS_MUSIC` restriction, all folders & durations visible by default — music, downloads, WhatsApp/Telegram, recordings, ringtones, `.mp3`, `.flac`, `.m4a`, `.wav`, `.ogg`, `.aac`, `.opus`, `.amr`), opens **`SONGS`** immediately after scanning, plus **SAF file importer** and opt-in Smart Filters.
 - **Device-Adaptive 5-Band Equalizer with Per-Output Profiles** — Equal-weighted vertical slider columns (`60Hz`, `230Hz`, `910Hz`, `3.6kHz`, `14kHz`), live bezier curve (`EqCurveView`), presets, **Bass Boost**, and **Virtualizer** saved independently for `Bluetooth`, `Wired`, and `Speaker`.
+- **In-App Auto-Update (GitHub Releases)** — Automatically checks for new **PLAY** releases on launch (1-hour throttle, toggleable) or manually in **Settings → Updates & About**, downloads the APK with live progress & **SHA-256 verification**, and launches the Android installer via `FileProvider`.
 - **Sleep Timer, Listening Stats (`PLAY Replay`) & JSON Backup/Restore** — Export/restore playlists, ratings, stats, favorite radio stations, EQ profiles, and settings via SAF.
-- **Privacy First** — Local playback works **100% offline**. `android.permission.INTERNET` is used **solely** for optional Live Internet Radio streams (`Radio Browser`). Zero ads, zero analytics, zero tracking, zero accounts. Official *Find on YouTube Music* handoff opens `music.youtube.com/search` without scraping or DRM bypassing.
+- **Privacy First** — Local playback works **100% offline**. `android.permission.INTERNET` is used **solely** for optional Live Internet Radio streams (`Radio Browser`) and GitHub Releases update checks. Zero ads, zero analytics, zero tracking, zero accounts. Official *Find on YouTube Music* handoff opens `music.youtube.com/search` without scraping or DRM bypassing.
 
 ---
 
@@ -146,8 +147,8 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 Every version tag push automatically builds the APK, verifies it with `apksigner` / `aapt2`, creates the GitHub Release with the APK attached, **and updates the Download Latest APK box and Versions table in `README.md`**:
 
 ```bash
-git tag v6.4.1
-git push origin v6.4.1
+git tag v6.5.0
+git push origin v6.5.0
 ```
 
 ---

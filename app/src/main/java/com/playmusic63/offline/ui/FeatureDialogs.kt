@@ -91,19 +91,43 @@ object FeatureDialogs {
 
     fun showSmartFiltersDialog(context: Context, onChanged: () -> Unit) {
         val db = PlayMusicApp.instance.db
-        val durOpts = intArrayOf(0, 15, 30, 60)
-        val durLabels = arrayOf("Min duration: 3s (all)", "Min duration: 15s", "Min duration: 30s (recommended)", "Min duration: 60s")
-        val items = durLabels + "Edit hidden folders…"
+        val repo = PlayMusicApp.instance.repository
+        val durOpts = intArrayOf(0, 5, 15, 30, 60)
+        val durLabels = arrayOf(
+            "Min duration: 0s (Show all audio)",
+            "Min duration: 5s",
+            "Min duration: 15s",
+            "Min duration: 30s",
+            "Min duration: 60s"
+        )
+        val includeLabel = if (db.includeAllAudioFiles) {
+            "✓ Include all audio files (WhatsApp, recordings, downloads)"
+        } else {
+            "Music-only mode (tap to include all audio)"
+        }
+        val items = durLabels + includeLabel + "Edit hidden folders…"
+        val curLabel = if (db.minDurationSec == 0) "all audio" else "min ${db.minDurationSec}s"
         AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Smart library filters (current: ${db.minDurationSec}s)")
+            .setTitle("Smart library filters ($curLabel)")
             .setItems(items) { _, which ->
-                if (which < durOpts.size) {
-                    db.minDurationSec = durOpts[which]
-                    PlayMusicApp.instance.repository.reloadAll(includeMediaStore = true)
-                    Toast.makeText(context, "Rescanned with min ${durOpts[which]}s filter", Toast.LENGTH_SHORT).show()
-                    onChanged()
-                } else {
-                    showHiddenFoldersEditor(context, onChanged)
+                when {
+                    which < durOpts.size -> {
+                        db.minDurationSec = durOpts[which]
+                        repo.scanDeviceAsync { scanned, _ ->
+                            Toast.makeText(context, "Found $scanned audio file(s)", Toast.LENGTH_SHORT).show()
+                            onChanged()
+                        }
+                    }
+                    which == durOpts.size -> {
+                        db.includeAllAudioFiles = !db.includeAllAudioFiles
+                        val msg = if (db.includeAllAudioFiles) "Scanning all device audio…" else "Scanning music tracks only…"
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        repo.scanDeviceAsync { scanned, _ ->
+                            Toast.makeText(context, "Found $scanned audio file(s)", Toast.LENGTH_SHORT).show()
+                            onChanged()
+                        }
+                    }
+                    else -> showHiddenFoldersEditor(context, onChanged)
                 }
             }
             .show()
@@ -111,11 +135,12 @@ object FeatureDialogs {
 
     private fun showHiddenFoldersEditor(context: Context, onChanged: () -> Unit) {
         val db = PlayMusicApp.instance.db
+        val repo = PlayMusicApp.instance.repository
         val input = EditText(context).apply {
             setText(db.hiddenFolders.joinToString(", "))
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
-            hint = "whatsapp, ringtones, notifications"
+            hint = "Leave empty to show all folders"
             setPadding(48, 32, 48, 24)
         }
         AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -127,8 +152,17 @@ object FeatureDialogs {
                     .filter { it.isNotEmpty() }
                     .toSet()
                 db.hiddenFolders = set
-                PlayMusicApp.instance.repository.reloadAll(includeMediaStore = true)
-                onChanged()
+                repo.scanDeviceAsync { scanned, _ ->
+                    Toast.makeText(context, "Found $scanned audio file(s)", Toast.LENGTH_SHORT).show()
+                    onChanged()
+                }
+            }
+            .setNeutralButton("Show All") { _, _ ->
+                db.hiddenFolders = emptySet()
+                repo.scanDeviceAsync { scanned, _ ->
+                    Toast.makeText(context, "Showing all folders ($scanned files)", Toast.LENGTH_SHORT).show()
+                    onChanged()
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()

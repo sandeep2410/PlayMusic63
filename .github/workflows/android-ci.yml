@@ -62,7 +62,7 @@ jobs:
           APK="${{ steps.apk.outputs.file }}"
           SHA="${{ steps.apk.outputs.sha256 }}"
           SIZE_MB="${{ steps.apk.outputs.size_mb }}"
-          NOTES="PLAY — Created by Sai sandeep Dinakari. Dark-mode Android music player with Google Play Music 6.3 library UI, Spotify-proportioned gliding album-sheet deck, synced lyrics, landscape mode, device-adaptive 5-band Equalizer (per-output profiles), background wake-lock playback, and optional ad-free Live Internet Radio (Radio Browser, India & Global). Local playback works 100% offline with zero ads or tracking. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
+          NOTES="PLAY — Created by Sai sandeep Dinakari. Dark-mode Android music player with Google Play Music 6.3 library UI, Spotify-proportioned gliding album-sheet deck, synced lyrics, landscape mode, device-adaptive 5-band Equalizer (per-output profiles), background wake-lock playback, full device audio scanning (all formats & folders), in-app GitHub auto-updater (SHA-256 verified), and optional ad-free Live Internet Radio (Radio Browser, India & Global). Local playback works 100% offline with zero ads or tracking. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
             gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"

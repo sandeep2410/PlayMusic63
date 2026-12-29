@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.5.0] — 2026-12-29
+### Added
+- **In-App Auto-Update (GitHub Releases)** (`AppUpdater.kt`, `file_paths.xml`, `AndroidManifest.xml`, `MainActivity.kt`):
+  - Automatically checks `sandeep2410/PlayMusic63` latest GitHub Release on launch (throttled to once per hour, silently ignored offline) with an **Auto-Check for Updates** toggle and manual **Check for Updates Now** action in **Settings → Updates & About** and the overflow menu.
+  - Downloads the release APK in-app with a live progress dialog, redirect handling, and **SHA-256 checksum verification**, then launches the Android installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`). Prompts for *"Install unknown apps"* on Android 8+ and resumes install automatically on return.
+
+### Fixed
+- **Full Device Audio Scanning & Listing** (`LocalMusicScanner.kt`, `MusicRepository.kt`, `LibraryDatabase.kt`, `FeatureDialogs.kt`, `MainActivity.kt`):
+  - Auto-scans device audio on app launch whenever audio permission is already granted so scanned files never disappear after restarting **PLAY**.
+  - Removed default `IS_MUSIC != 0`, `30s` minimum duration, and hidden-folder restrictions so **all** audio files on the device (music, downloads, voice recordings, WhatsApp/Telegram audio, ringtones, `.opus`/`.ogg`/`.aac`/`.m4a`/`.amr`/`.flac`/`.wav`/`.mp3`) appear by default. Smart filters remain opt-in under **Settings → Smart Library Filters**.
+  - Added a secondary `MediaStore.Files` sweep with deduplication to catch audio files not categorized under `MediaStore.Audio.Media`, plus `RELATIVE_PATH` folder extraction on Android 10+.
+  - Tapping **Scan / Import Audio** (drawer), **Scan all device audio** (overflow menu), or **Scan All Audio Files on Device** (Settings) scans asynchronously on `Dispatchers.IO`, displays the exact file count, hides demo tracks when real audio files exist, and opens **`My Library → SONGS`** (case-insensitive sort) so every scanned file is immediately listed.
+
 ## [v6.4.1] — 2026-12-28
 ### Added
 - Added creator credit (**Sai sandeep Dinakari**) inside the app (navigation drawer header & **Settings → About**), `LICENSE`, `README.md`, and release notes.

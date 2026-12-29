@@ -22,11 +22,15 @@ class MusicRepository(private val context: Context, val db: LibraryDatabase) {
     var isInitialized: Boolean = false
         private set
 
+    @Volatile
+    var lastScannedLocalCount: Int = 0
+        private set
+
     init {
         val imported = db.getImportedTracks()
         allTracks = imported.toMutableList()
         scope.launch {
-            reloadAll(includeMediaStore = false)
+            reloadAll(includeMediaStore = hasAudioPermission(context))
             isInitialized = true
             withContext(Dispatchers.Main) {
                 readyListeners.toList().forEach { it() }
@@ -34,25 +38,61 @@ class MusicRepository(private val context: Context, val db: LibraryDatabase) {
         }
     }
 
+    fun hasAudioPermission(ctx: Context = context): Boolean {
+        val perm = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            android.Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return androidx.core.content.ContextCompat.checkSelfPermission(
+            ctx, perm
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     fun onReady(callback: () -> Unit) {
         if (isInitialized) callback()
         else readyListeners.add(callback)
     }
 
+    fun scanDeviceAsync(onComplete: (scannedLocal: Int, totalShown: Int) -> Unit) {
+        scope.launch {
+            reloadAll(includeMediaStore = hasAudioPermission(context))
+            val scanned = lastScannedLocalCount
+            val total = allTracks.size
+            withContext(Dispatchers.Main) {
+                onComplete(scanned, total)
+            }
+        }
+    }
+
     fun reloadAll(includeMediaStore: Boolean = true) {
-        val demos = DemoAudioGenerator.ensureDemoTracks(context)
         val imported = db.getImportedTracks()
-        val mediaStore = if (includeMediaStore) {
-            LocalMusicScanner.scanMediaStore(context, db.minDurationSec, db.hiddenFolders)
+        val mediaStore = if (includeMediaStore && hasAudioPermission(context)) {
+            LocalMusicScanner.scanMediaStore(
+                context = context,
+                minDurationSec = db.minDurationSec,
+                hiddenFolders = db.hiddenFolders,
+                includeAllAudio = db.includeAllAudioFiles
+            )
         } else emptyList()
         val stats = db.getPlayStats()
 
-        val merged = LinkedHashMap<String, Track>()
-        (demos + imported + mediaStore).forEach { t ->
+        val realTracks = LinkedHashMap<String, Track>()
+        (mediaStore + imported).forEach { t ->
             stats[t.id]?.let { (cnt, ts) -> t.playCount = cnt; t.lastPlayed = ts }
-            merged[t.id] = t
+            realTracks[t.id] = t
         }
-        allTracks = merged.values.toMutableList()
+        lastScannedLocalCount = realTracks.size
+
+        if (realTracks.isNotEmpty()) {
+            allTracks = realTracks.values.toMutableList()
+        } else {
+            val demos = DemoAudioGenerator.ensureDemoTracks(context)
+            demos.forEach { t ->
+                stats[t.id]?.let { (cnt, ts) -> t.playCount = cnt; t.lastPlayed = ts }
+            }
+            allTracks = demos.toMutableList()
+        }
     }
 
     fun getFolders(): List<FolderItem> = allTracks

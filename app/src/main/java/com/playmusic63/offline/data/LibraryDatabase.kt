@@ -337,15 +337,24 @@ class LibraryDatabase(context: Context) :
         set(value) = prefs.edit().putFloat("playback_speed", value.coerceIn(0.5f, 2.0f)).apply()
 
     var minDurationSec: Int
-        get() = prefs.getInt("min_duration_sec", 30)
+        get() = prefs.getInt("min_duration_sec", 0)
         set(value) = prefs.edit().putInt("min_duration_sec", value).apply()
 
     var hiddenFolders: Set<String>
-        get() = prefs.getStringSet(
-            "hidden_folders",
-            setOf("whatsapp", "callrecordings", "call_recordings", "ringtones", "notifications", "alarms")
-        ) ?: emptySet()
+        get() = prefs.getStringSet("hidden_folders", emptySet()) ?: emptySet()
         set(value) = prefs.edit().putStringSet("hidden_folders", value).apply()
+
+    var includeAllAudioFiles: Boolean
+        get() = prefs.getBoolean("include_all_audio_files", true)
+        set(value) = prefs.edit().putBoolean("include_all_audio_files", value).apply()
+
+    var autoCheckUpdates: Boolean
+        get() = prefs.getBoolean("auto_check_updates", true)
+        set(value) = prefs.edit().putBoolean("auto_check_updates", value).apply()
+
+    var lastUpdateCheckMs: Long
+        get() = prefs.getLong("last_update_check_ms", 0L)
+        set(value) = prefs.edit().putLong("last_update_check_ms", value).apply()
 
     /** "orange" | "play" | "emerald" */
     var themeAccent: String
