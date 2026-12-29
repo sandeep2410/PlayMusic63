@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="gpm63_prefs.xml" />
+    <exclude domain="file" path="demo_tracks/" />
+    <exclude domain="file" path="imported_art/" />
+</full-backup-content>

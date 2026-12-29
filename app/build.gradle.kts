@@ -18,8 +18,20 @@ android {
         applicationId = "com.playmusic63.offline"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "6.6.0"
+        versionCode = 9
+        versionName = "6.7.0"
+    }
+
+    flavorDimensions += "dist"
+    productFlavors {
+        create("sideload") {
+            dimension = "dist"
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "dist"
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
+        }
     }
 
     signingConfigs {
@@ -40,7 +52,8 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (hasPersistentKey) {
                 signingConfig = signingConfigs.getByName("persistent")
             }
@@ -62,6 +75,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     lint {

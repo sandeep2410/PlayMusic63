@@ -88,39 +88,60 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     }
 
     private val importPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        var added = 0
-        uris.forEach { uri -> if (repo.importSafUri(uri) != null) added++ }
-        if (added > 0) {
-            Toast.makeText(this, "Imported $added local track(s)", Toast.LENGTH_SHORT).show()
-            refreshDrawerStats()
-            renderCurrentScreen()
+        if (uris.isEmpty()) return@registerForActivityResult
+        Toast.makeText(this, "Importing ${uris.size} file(s)…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                var count = 0
+                uris.forEach { uri -> if (repo.importSafUri(uri) != null) count++ }
+                count
+            }
+            if (added > 0) {
+                Toast.makeText(this@MainActivity, "Imported $added local track(s)", Toast.LENGTH_SHORT).show()
+                refreshDrawerStats()
+                renderCurrentScreen()
+            } else {
+                Toast.makeText(this@MainActivity, "Could not import selected audio", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     private val backupExportPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@registerForActivityResult
-        runCatching {
-            contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                it.write(db.exportBackupJson())
+        lifecycleScope.launch {
+            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val json = db.exportBackupJson()
+                    contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                        ?: error("Could not open output file")
+                }
             }
-            Toast.makeText(this, "Backup saved successfully", Toast.LENGTH_SHORT).show()
-        }.onFailure {
-            Toast.makeText(this, "Export failed: ${it.message}", Toast.LENGTH_SHORT).show()
+            res.onSuccess {
+                Toast.makeText(this@MainActivity, "Backup saved successfully", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(this@MainActivity, "Export failed: ${it.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     private val backupImportPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
-        runCatching {
-            val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: error("Empty file")
-            val msg = db.importBackupJson(json)
-            applyThemeColors()
-            refreshDrawerStats()
-            renderCurrentScreen()
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-        }.onFailure {
-            Toast.makeText(this, "Restore failed: ${it.message}", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Empty file")
+                    db.importBackupJson(json)
+                }
+            }
+            res.onSuccess { msg ->
+                applyThemeColors()
+                refreshDrawerStats()
+                renderCurrentScreen()
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+            }.onFailure {
+                Toast.makeText(this@MainActivity, "Restore failed: ${it.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -141,6 +162,13 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        if (savedInstanceState != null) {
+            currentScreen = savedInstanceState.getString("screen", "listen_now")
+            currentLibTab = savedInstanceState.getInt("lib_tab", 0)
+            radioTabActive = savedInstanceState.getBoolean("radio_tab", false)
+            radioCategorySpec = savedInstanceState.getString("radio_cat", "country:IN")
+        }
 
         WindowInsetsHelper.applySystemBarPadding(
             root = binding.drawerLayout,
@@ -422,6 +450,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         )
         binding.miniProgress.progressTintList = android.content.res.ColorStateList.valueOf(accent)
         binding.fabNewPlaylist.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+        binding.fabNewPlaylist.imageTintList = android.content.res.ColorStateList.valueOf(
+            ResponsiveUi.onAccentColor(accent)
+        )
         binding.bottomNav.setBackgroundColor(navBg)
         val navColors = android.content.res.ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -446,7 +477,17 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
                 perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-        if (perms.isNotEmpty()) permLauncher.launch(perms.toTypedArray())
+        if (perms.isEmpty()) return
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Permissions for PLAY")
+            .setMessage(
+                "PLAY needs Audio access to scan and play files stored on your device, " +
+                    "and Notification access (optional) to show lock-screen playback controls. " +
+                    "Your audio never leaves your device."
+            )
+            .setPositiveButton("Continue") { _, _ -> permLauncher.launch(perms.toTypedArray()) }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     private fun refreshDrawerStats() {
@@ -611,7 +652,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             text = label
             textSize = 12.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(if (highlighted) ResponsiveUi.onAccentColor(accent) else Color.WHITE)
             setPadding(dp(15), dp(9), dp(15), dp(9))
             background = if (highlighted) {
                 ResponsiveUi.roundedBg(accent, dp(20).toFloat())
@@ -990,7 +1031,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             gravity = Gravity.CENTER
             textSize = 12.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(if (active) Color.WHITE else Color.parseColor("#A9A9B8"))
+            setTextColor(if (active) ResponsiveUi.onAccentColor(accent) else Color.parseColor("#A9A9B8"))
             background = if (active) ResponsiveUi.roundedBg(accent, dp(12).toFloat()) else null
             setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1356,13 +1397,49 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             db.autoCheckUpdates = checked
         }
         addCardDivider(aboutCard)
-        addSettingRow(
-            aboutCard,
-            "Check for Updates Now",
-            "Current version: v${AppUpdater.installedVersionName(this)} · Downloads & installs latest APK",
-            accentText = true
-        ) {
+        val updateSub = if (com.playmusic63.offline.BuildConfig.ENABLE_SELF_UPDATE) {
+            "Current: v${AppUpdater.installedVersionName(this)} · SHA-256 + pinned cert verification"
+        } else {
+            "Current: v${AppUpdater.installedVersionName(this)} · Opens release page"
+        }
+        addSettingRow(aboutCard, "Check for Updates Now", updateSub, accentText = true) {
             checkForUpdates(manual = true)
+        }
+        addCardDivider(aboutCard)
+        addSettingRow(aboutCard, "Privacy Policy", "Zero ads, zero tracking · View full policy on GitHub") {
+            runCatching {
+                startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/sandeep2410/PlayMusic63/blob/main/PRIVACY.md")
+                    )
+                )
+            }.onFailure {
+                Toast.makeText(this, "No browser app found", Toast.LENGTH_SHORT).show()
+            }
+        }
+        addCardDivider(aboutCard)
+        addSettingRow(aboutCard, "Clear All Local Data", "Erase playlists, ratings, stats, favorite stations & settings") {
+            android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Clear all local data?")
+                .setMessage("This removes your saved playlists, ratings, play history, favorite radio stations, and app settings. Your audio files on device storage will NOT be deleted.")
+                .setPositiveButton("Clear Data") { _, _ ->
+                    lifecycleScope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            db.clearAllUserData()
+                            java.io.File(cacheDir, "updates").deleteRecursively()
+                            java.io.File(filesDir, "imported_art").deleteRecursively()
+                            java.io.File(filesDir, "lyrics").deleteRecursively()
+                            repo.reloadAll(includeMediaStore = repo.hasAudioPermission(this@MainActivity))
+                        }
+                        applyThemeColors()
+                        refreshDrawerStats()
+                        renderCurrentScreen()
+                        Toast.makeText(this@MainActivity, "All local app data cleared", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
         addCardDivider(aboutCard)
         addSettingRow(
@@ -1373,6 +1450,14 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         addCardDivider(aboutCard)
         addSettingRow(aboutCard, "Creator", "Sai sandeep Dinakari", accentText = true) {}
         binding.pageContainer.addView(aboutCard)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("screen", currentScreen)
+        outState.putInt("lib_tab", currentLibTab)
+        outState.putBoolean("radio_tab", radioTabActive)
+        outState.putString("radio_cat", radioCategorySpec)
     }
 
     override fun onStart() {
@@ -1425,6 +1510,12 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     }
 
     override fun onSleepTimerChanged(remainingMs: Long?, endOfTrack: Boolean) {}
+
+    override fun onPlaybackError(message: String) {
+        runOnUiThread {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }

@@ -446,54 +446,102 @@ class LibraryDatabase(context: Context) :
         return root.toString(2)
     }
 
+    fun clearAllUserData() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("playlists", null, null)
+            db.delete("playlist_tracks", null, null)
+            db.delete("ratings", null, null)
+            db.delete("play_stats", null, null)
+            db.delete("imported_tracks", null, null)
+            db.delete("recents", null, null)
+            db.delete("favorite_stations", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        prefs.edit().clear().apply()
+    }
+
     fun importBackupJson(jsonText: String): String {
+        if (jsonText.length > 5 * 1024 * 1024) {
+            throw IllegalArgumentException("Backup file exceeds 5 MB limit")
+        }
         val root = org.json.JSONObject(jsonText)
         var restored = 0
-        root.optJSONArray("playlists")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val name = o.optString("name").trim()
-                if (name.isBlank()) continue
-                val tids = mutableListOf<String>()
-                o.optJSONArray("trackIds")?.let { ta ->
-                    for (j in 0 until ta.length()) tids.add(ta.optString(j))
-                }
-                createPlaylist(name, tids)
-                restored++
-            }
-        }
-        root.optJSONObject("ratings")?.let { rat ->
-            val keys = rat.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                setRating(k, rat.optInt(k, 0))
-            }
-        }
-        root.optJSONArray("favoriteStations")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val t = Track(
-                    id = o.optString("id"), title = o.optString("title"),
-                    artist = o.optString("artist"), album = o.optString("album"),
-                    genre = o.optString("genre"), mood = o.optString("genre"),
-                    year = 2026, trackNo = i + 1, durationMs = 0L,
-                    uri = o.optString("uri"), artUri = o.optString("artUri").ifBlank { null },
-                    fallbackArtRes = o.optInt("fallbackRes", 0),
-                    format = o.optString("format", "STREAM"),
-                    bitrate = o.optString("bitrate", "Live"),
-                    isLiveStream = true, streamCountry = o.optString("country"),
-                    stationUuid = o.optString("uuid")
-                )
-                if (!isFavoriteStation(t.id)) {
-                    toggleFavoriteStation(t)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            root.optJSONArray("playlists")?.let { arr ->
+                val count = arr.length().coerceAtMost(500)
+                for (i in 0 until count) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val name = o.optString("name").trim().take(120)
+                    if (name.isBlank()) continue
+                    val tids = mutableListOf<String>()
+                    o.optJSONArray("trackIds")?.let { ta ->
+                        val tCount = ta.length().coerceAtMost(2000)
+                        for (j in 0 until tCount) {
+                            val tid = ta.optString(j).trim()
+                            if (tid.isNotEmpty()) tids.add(tid)
+                        }
+                    }
+                    createPlaylist(name, tids)
                     restored++
                 }
             }
+            root.optJSONObject("ratings")?.let { rat ->
+                val keys = rat.keys()
+                var rCount = 0
+                while (keys.hasNext() && rCount < 5000) {
+                    val k = keys.next()
+                    setRating(k, rat.optInt(k, 0).coerceIn(-1, 1))
+                    rCount++
+                }
+            }
+            root.optJSONArray("favoriteStations")?.let { arr ->
+                val count = arr.length().coerceAtMost(500)
+                for (i in 0 until count) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val uri = o.optString("uri").trim()
+                    // Reject non-HTTPS / unsafe schemes (file://, content://, javascript:)
+                    if (!uri.startsWith("https://", ignoreCase = true)) continue
+                    val art = o.optString("artUri").trim().takeIf { it.startsWith("https://", ignoreCase = true) }
+                    val t = Track(
+                        id = o.optString("id").take(120),
+                        title = o.optString("title").take(160),
+                        artist = o.optString("artist").take(160),
+                        album = o.optString("album").take(160),
+                        genre = o.optString("genre").take(80),
+                        mood = o.optString("genre").take(80),
+                        year = 2026, trackNo = i + 1, durationMs = 0L,
+                        uri = uri, artUri = art,
+                        fallbackArtRes = o.optInt("fallbackRes", 0),
+                        format = o.optString("format", "STREAM").take(16),
+                        bitrate = o.optString("bitrate", "Live").take(24),
+                        isLiveStream = true,
+                        streamCountry = o.optString("country").take(64),
+                        stationUuid = o.optString("uuid").take(120)
+                    )
+                    if (t.id.isNotBlank() && !isFavoriteStation(t.id)) {
+                        toggleFavoriteStation(t)
+                        restored++
+                    }
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
-        if (root.has("themeAccent")) themeAccent = root.optString("themeAccent", "orange")
+        val allowedThemes = setOf("orange", "play", "emerald", "sapphire", "gold")
+        if (root.has("themeAccent")) {
+            val th = root.optString("themeAccent", "orange")
+            if (th in allowedThemes) themeAccent = th
+        }
         if (root.has("amoledBlack")) amoledBlack = root.optBoolean("amoledBlack", false)
-        if (root.has("crossfadeSec")) crossfadeSec = root.optInt("crossfadeSec", 0)
-        if (root.has("minDurationSec")) minDurationSec = root.optInt("minDurationSec", 30)
+        if (root.has("crossfadeSec")) crossfadeSec = root.optInt("crossfadeSec", 0).coerceIn(0, 12)
+        if (root.has("minDurationSec")) minDurationSec = root.optInt("minDurationSec", 0).coerceIn(0, 300)
         return "Restored $restored items"
     }
 }

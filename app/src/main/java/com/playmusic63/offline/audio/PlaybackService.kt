@@ -42,6 +42,7 @@ class PlaybackService : MediaSessionService() {
         fun onPlaybackStateChanged()
         fun onProgressUpdate(positionMs: Long, durationMs: Long)
         fun onSleepTimerChanged(remainingMs: Long?, endOfTrack: Boolean)
+        fun onPlaybackError(message: String) {}
     }
 
     private val binder = LocalBinder()
@@ -164,6 +165,24 @@ class PlaybackService : MediaSessionService() {
 
         val session = MediaSession.Builder(this, player)
             .setSessionActivity(launchIntent)
+            .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo
+                ): MediaSession.ConnectionResult {
+                    val pkg = controller.packageName
+                    val trusted = pkg == packageName ||
+                        pkg == "com.android.systemui" ||
+                        pkg == "com.android.bluetooth" ||
+                        pkg == "com.google.android.projection.gearhead" ||
+                        controller.isTrusted
+                    return if (trusted) {
+                        super.onConnect(session, controller)
+                    } else {
+                        MediaSession.ConnectionResult.reject()
+                    }
+                }
+            })
             .build()
         mediaSession = session
         addSession(session)
@@ -230,6 +249,8 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val failedTitle = currentTrack()?.title ?: "track"
+                listeners.forEach { it.onPlaybackError("Could not play \"$failedTitle\" — skipping") }
                 // Avoid stopping the whole queue silently on a corrupt file
                 if (player.hasNextMediaItem()) {
                     player.seekToNextMediaItem()
@@ -353,12 +374,21 @@ class PlaybackService : MediaSessionService() {
         artworkBytesCache[key]?.let { return it }
         val bmp = runCatching {
             if (!artUri.isNullOrBlank() && !artUri.startsWith("http")) {
-                contentResolver.openInputStream(Uri.parse(artUri))?.use { stream ->
-                    android.graphics.BitmapFactory.decodeStream(stream)
+                val parsedUri = Uri.parse(artUri)
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(parsedUri)?.use { stream ->
+                    android.graphics.BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                var sample = 1
+                while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                contentResolver.openInputStream(parsedUri)?.use { stream ->
+                    android.graphics.BitmapFactory.decodeStream(stream, null, opts)
                 }
             } else {
                 val res = if (fallbackArtRes != 0) fallbackArtRes else R.drawable.cover_midnight
-                android.graphics.BitmapFactory.decodeResource(resources, res)
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+                android.graphics.BitmapFactory.decodeResource(resources, res, opts)
             }
         }.getOrNull() ?: return null
         val scaled = if (bmp.width > 512 || bmp.height > 512) {

@@ -150,14 +150,14 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 Every version tag push automatically builds the APK, verifies it with `apksigner` / `aapt2`, creates the GitHub Release with the APK attached, **and updates the Download Latest APK box and Versions table in `README.md`**:
 
 ```bash
-git tag v6.6.0
-git push origin v6.6.0
+git tag v6.7.0
+git push origin v6.7.0
 ```
 
 ---
 
-## Contributing & License
+## Contributing, Privacy & License
 
 Created by **Sai sandeep Dinakari**.
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-Released under the [MIT License](LICENSE).
+Read our [Privacy Policy](PRIVACY.md) · Released under the [MIT License](LICENSE).

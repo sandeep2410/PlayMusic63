@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.7.0] — 2026-12-29
+### Security & Release Hardening (Pre-Launch Audit Fixes)
+- **R8 Minification & Resource Shrinking (`P0`):** Created `app/proguard-rules.pro` and enabled `isMinifyEnabled = true` + `isShrinkResources = true` for release builds; CI now archives `mapping.txt` per release.
+- **Play Store Flavor Split (`P0`):** Added `sideload` (keeps `AppUpdater` + `REQUEST_INSTALL_PACKAGES`) and `play` (`app/src/play/AndroidManifest.xml` removes `REQUEST_INSTALL_PACKAGES`, sets `BuildConfig.ENABLE_SELF_UPDATE = false`) product flavors.
+- **Strict HTTPS Network Security (`P0`):** Removed global `usesCleartextTraffic="true"`, added `res/xml/network_security_config.xml` forcing HTTPS app-wide, and enforced `https://` for Radio Browser stream URLs & favicons.
+- **Privacy Policy & Data Controls (`P0`):** Added [PRIVACY.md](PRIVACY.md) linked from **Settings → Updates & About**, a pre-permission rationale dialog before requesting audio/notification permissions, and **Clear All Local Data** in Settings.
+- **Hardened In-App Auto-Updater (`P1`):** Fail-closed SHA-256 verification, HTTPS + GitHub host allowlist on every redirect, **pinned APK signing cert verification** (`f5c7329a…c3b2`), 150 MB size cap, and replaced deprecated `ProgressDialog` with a lifecycle-safe `AlertDialog`.
+- **Backup Exclusions & Safe Restore (`P1`):** Added `data_extraction_rules.xml` & `full_backup_content.xml`, wrapped `importBackupJson()` in SQLite transactions with a 5 MB cap, bounded row counts, and strict `https://` URI validation.
+- **MediaSession IPC & Playback Errors (`P1`):** Added `MediaSession.Callback.onConnect()` allowlisting trusted controllers, downsampled notification artwork with `inSampleSize`, and surfaced playback errors via Toast instead of skipping silently.
+- **Accessibility, Rotation State & Async I/O (`P1`):** Added WCAG luminance-based `ResponsiveUi.onAccentColor()`, lifted `text_muted` to `#90909E`, bumped toolbar/mini-player/track/landscape icon buttons toward `48dp` hit targets, moved SAF imports/backup/restore/lyrics I/O off the main thread onto `Dispatchers.IO`, and added `onSaveInstanceState()` in `MainActivity` & `NowPlayingActivity`.
+
 ## [v6.6.0] — 2026-12-29
 ### Added
 - **Universal All-Genre, All-Device Responsive UI Redesign**:

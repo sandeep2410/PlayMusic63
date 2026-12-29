@@ -16,6 +16,7 @@ import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -32,6 +33,9 @@ import com.playmusic63.offline.ui.adapters.AlbumSheetAdapter
 import com.playmusic63.offline.ui.adapters.GlidingSheetPageTransformer
 import com.playmusic63.offline.ui.adapters.LyricsAdapter
 import com.playmusic63.offline.ui.adapters.QueueAdapter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
 
@@ -56,16 +60,23 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
     private val lyricsPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
         val t = service?.currentTrack() ?: return@registerForActivityResult
-        val text = runCatching {
-            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-        }.getOrNull()
-        if (!text.isNullOrBlank()) {
-            LyricsParser.saveCustomLyrics(this, t.id, text)
-            currentLyricsTrackId = null
-            loadLyricsForCurrentTrack(force = true)
-            Toast.makeText(this, "Lyrics attached offline", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(this, "Could not read lyrics file", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val text = runCatching {
+                    contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                }.getOrNull()
+                if (!text.isNullOrBlank() && text.length <= 512_000) {
+                    LyricsParser.saveCustomLyrics(this@NowPlayingActivity, t.id, text)
+                    true
+                } else false
+            }
+            if (saved) {
+                currentLyricsTrackId = null
+                loadLyricsForCurrentTrack(force = true)
+                Toast.makeText(this@NowPlayingActivity, "Lyrics attached offline", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@NowPlayingActivity, "Could not read lyrics file", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -86,6 +97,13 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         super.onCreate(savedInstanceState)
         binding = ActivityNowPlayingBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        if (savedInstanceState != null) {
+            queueVisible = savedInstanceState.getBoolean("queue_visible", false)
+            lyricsVisible = savedInstanceState.getBoolean("lyrics_visible", false)
+            binding.queuePanel.visibility = if (queueVisible) View.VISIBLE else View.GONE
+            binding.lyricsPanel.visibility = if (lyricsVisible) View.VISIBLE else View.GONE
+        }
 
         val isSideBySide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             ResponsiveUi.isTablet(this)
@@ -305,6 +323,18 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("queue_visible", queueVisible)
+        outState.putBoolean("lyrics_visible", lyricsVisible)
+    }
+
+    override fun onPlaybackError(message: String) {
+        runOnUiThread {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun refreshQueue() {
         val svc = service ?: return
         binding.tvQueueMeta.text = "${svc.queue.size} tracks · ${svc.queueSource} · Drag ≡ to reorder"
@@ -330,21 +360,27 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         val t = svc.currentTrack() ?: return
         if (!force && currentLyricsTrackId == t.id) return
         currentLyricsTrackId = t.id
-        val parsed = LyricsParser.loadForTrack(this, t)
-        currentLyrics = parsed
-        if (parsed == null || parsed.lines.isEmpty()) {
-            binding.rvLyrics.visibility = View.GONE
-            binding.tvLyricsEmpty.visibility = View.VISIBLE
-            binding.tvLyricsSource.text = "No lyrics attached"
-        } else {
-            binding.tvLyricsEmpty.visibility = View.GONE
-            binding.rvLyrics.visibility = View.VISIBLE
-            binding.tvLyricsSource.text = if (parsed.isSynced) {
-                "${parsed.sourceLabel} · Tap line to seek"
-            } else parsed.sourceLabel
-            val idx = LyricsParser.activeLineIndex(parsed, svc.player.currentPosition.coerceAtLeast(0L))
-            lyricsAdapter.setData(parsed.lines, parsed.isSynced, idx, currentAccentColor)
-            if (idx >= 0) binding.rvLyrics.scrollToPosition(idx)
+        lifecycleScope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                LyricsParser.loadForTrack(this@NowPlayingActivity, t)
+            }
+            if (currentLyricsTrackId != t.id) return@launch
+            currentLyrics = parsed
+            if (parsed == null || parsed.lines.isEmpty()) {
+                binding.rvLyrics.visibility = View.GONE
+                binding.tvLyricsEmpty.visibility = View.VISIBLE
+                binding.tvLyricsSource.text = "No lyrics attached"
+            } else {
+                binding.tvLyricsEmpty.visibility = View.GONE
+                binding.rvLyrics.visibility = View.VISIBLE
+                binding.tvLyricsSource.text = if (parsed.isSynced) {
+                    "${parsed.sourceLabel} · Tap line to seek"
+                } else parsed.sourceLabel
+                val pos = service?.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                val idx = LyricsParser.activeLineIndex(parsed, pos)
+                lyricsAdapter.setData(parsed.lines, parsed.isSynced, idx, currentAccentColor)
+                if (idx >= 0) binding.rvLyrics.scrollToPosition(idx)
+            }
         }
     }
 
@@ -453,7 +489,7 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             val deckBg = if (db.amoledBlack) Color.BLACK else Color.parseColor("#211B18")
             animateColors(topBg, deckBg)
             binding.fabNpPlay.backgroundTintList = ColorStateList.valueOf(accent)
-            binding.fabNpPlay.imageTintList = ColorStateList.valueOf(Color.WHITE)
+            binding.fabNpPlay.imageTintList = ColorStateList.valueOf(ResponsiveUi.onAccentColor(accent))
             binding.npSeekBar.progressTintList = ColorStateList.valueOf(accent)
             binding.npSeekBar.thumbTintList = ColorStateList.valueOf(accent)
             binding.btnNpThumbUp.imageTintList = ColorStateList.valueOf(if (isLiked) accent else Color.WHITE)

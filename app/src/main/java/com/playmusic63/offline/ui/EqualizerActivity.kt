@@ -102,7 +102,7 @@ class EqualizerActivity : AppCompatActivity() {
                 val chip = TextView(this).apply {
                     text = presetName
                     textSize = 12f
-                    setTextColor(if (active) Color.WHITE else Color.parseColor("#CFCFD8"))
+                    setTextColor(if (active) ResponsiveUi.onAccentColor(accent) else Color.parseColor("#CFCFD8"))
                     setPadding((14 * d).toInt(), (7 * d).toInt(), (14 * d).toInt(), (7 * d).toInt())
                     background = if (active) {
                         ResponsiveUi.roundedBg(accent, 18f * d)

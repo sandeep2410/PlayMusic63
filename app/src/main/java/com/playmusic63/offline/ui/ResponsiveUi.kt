@@ -84,5 +84,16 @@ object ResponsiveUi {
         }
     }
 
+    fun onAccentColor(accentColor: Int): Int {
+        val r = Color.red(accentColor) / 255.0
+        val g = Color.green(accentColor) / 255.0
+        val b = Color.blue(accentColor) / 255.0
+        val lin = { c: Double -> if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4) }
+        val lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+        val contrastWhite = 1.05 / (lum + 0.05)
+        val contrastBlack = (lum + 0.05) / 0.05
+        return if (contrastBlack >= contrastWhite) Color.BLACK else Color.WHITE
+    }
+
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 }

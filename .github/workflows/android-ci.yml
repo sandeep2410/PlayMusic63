@@ -53,22 +53,22 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
-            gradle assembleRelease --no-daemon
+            gradle assembleSideloadRelease --no-daemon
           else
-            gradle assembleDebug --no-daemon
+            gradle assembleSideloadDebug --no-daemon
           fi
       - name: Verify APK & Prepare Release Artifact
         id: apk
         run: |
           if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
-            SRC="app/build/outputs/apk/release/app-release.apk"
+            SRC="app/build/outputs/apk/sideload/release/app-sideload-release.apk"
             if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
               OUT="PLAY-${GITHUB_REF_NAME}.apk"
             else
               OUT="PLAY-release.apk"
             fi
           else
-            SRC="app/build/outputs/apk/debug/app-debug.apk"
+            SRC="app/build/outputs/apk/sideload/debug/app-sideload-debug.apk"
             OUT="PLAY-debug.apk"
           fi
           cp "$SRC" "$OUT"
@@ -91,6 +91,13 @@ jobs:
         with:
           name: PLAY-apk
           path: PLAY-*.apk
+      - name: Upload R8 Mapping Artifact
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PLAY-r8-mapping
+          path: app/build/outputs/mapping/sideloadRelease/mapping.txt
+          if-no-files-found: ignore
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -99,7 +106,7 @@ jobs:
           APK="${{ steps.apk.outputs.file }}"
           SHA="${{ steps.apk.outputs.sha256 }}"
           SIZE_MB="${{ steps.apk.outputs.size_mb }}"
-          NOTES="PLAY — Created by Sai sandeep Dinakari. Persistently signed release APK supporting seamless one-tap in-place auto-updates (install v6.5.1 once over older debug APKs after backing up via Settings -> Export Backup). Features: GPM 6.3 dark-mode library, Spotify-style gliding deck, synced lyrics, landscape mode, 5-band per-output EQ, background wake-lock playback, full device audio scan, SHA-256 verified in-app updater, and ad-free Live Radio (Radio Browser). Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
+          NOTES="PLAY — Created by Sai sandeep Dinakari. Security-hardened R8-minified & persistently signed release APK (seamless in-place auto-update from v6.5.1/v6.6.0). Highlights: strict HTTPS-only network_security_config, pinned APK cert + fail-closed SHA-256 updater, backup exclusions, Play-ready flavor split, WCAG contrast & 48dp touch targets, rotation state preservation, async I/O, Privacy Policy & Clear Local Data. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
             gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"

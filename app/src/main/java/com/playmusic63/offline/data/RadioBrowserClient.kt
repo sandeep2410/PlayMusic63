@@ -86,7 +86,7 @@ object RadioBrowserClient {
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val streamUrl = obj.optString("url_resolved").ifBlank { obj.optString("url") }.trim()
-                    if (streamUrl.isBlank() || !seenUrls.add(streamUrl)) continue
+                    if (!streamUrl.startsWith("https://", ignoreCase = true) || !seenUrls.add(streamUrl)) continue
                     val name = obj.optString("name").trim()
                     if (name.isBlank()) continue
                     val uuid = obj.optString("stationuuid").ifBlank { streamUrl.hashCode().toString() }
@@ -97,7 +97,7 @@ object RadioBrowserClient {
                     val codec = obj.optString("codec").trim().uppercase().ifBlank { "STREAM" }
                     val bitrate = obj.optInt("bitrate", 0)
                     val bitrateStr = if (bitrate > 0) "$bitrate kbps" else "Live"
-                    val favicon = obj.optString("favicon").trim().takeIf { it.startsWith("http") }
+                    val favicon = obj.optString("favicon").trim().takeIf { it.startsWith("https://", ignoreCase = true) }
 
                     out.add(
                         Track(

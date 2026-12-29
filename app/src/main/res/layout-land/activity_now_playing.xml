@@ -214,8 +214,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpCollapse"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Collapse"
                 android:src="@drawable/ic_expand_more"
@@ -225,8 +225,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpLyrics"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Lyrics"
                 android:src="@drawable/ic_lyrics"
@@ -234,8 +234,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpEq"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Equalizer"
                 android:src="@drawable/ic_equalizer"
@@ -243,8 +243,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpQueue"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Queue"
                 android:src="@drawable/ic_queue"
@@ -252,8 +252,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpMore"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="More"
                 android:src="@drawable/ic_more"
@@ -291,9 +291,9 @@
         <LinearLayout
             android:id="@+id/nextSongStrip"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
+            android:layout_height="38dp"
             android:layout_marginHorizontal="4dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_pill_dark"
             android:clickable="true"
             android:focusable="true"
@@ -335,7 +335,7 @@
             android:id="@+id/npSeekBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:max="1000"
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
@@ -366,7 +366,7 @@
                 android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- Compact Play Bar Controls (48dp Play FAB!) -->
+        <!-- Compact Play Bar Controls (48dp Play FAB & accessible targets) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -376,8 +376,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpThumbDown"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Thumbs down"
                 android:src="@drawable/ic_thumb_down_outline"
@@ -387,8 +387,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpPrev"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Previous"
                 android:src="@drawable/ic_prev"
@@ -411,8 +411,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpNext"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Next"
                 android:src="@drawable/ic_next"
@@ -422,8 +422,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpThumbUp"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Thumbs up"
                 android:src="@drawable/ic_thumb_up_outline"
@@ -440,8 +440,8 @@
 
             <ImageButton
                 android:id="@+id/btnNpShuffle"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Shuffle"
                 android:src="@drawable/ic_shuffle"
@@ -457,17 +457,17 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:paddingHorizontal="10dp"
-                android:paddingVertical="3dp"
+                android:paddingVertical="4dp"
                 android:text="OFFLINE · WAV"
                 android:textColor="#DDFFFFFF"
-                android:textSize="10sp" />
+                android:textSize="10.5sp" />
 
             <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
             <ImageButton
                 android:id="@+id/btnNpRepeat"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Repeat"
                 android:src="@drawable/ic_repeat"

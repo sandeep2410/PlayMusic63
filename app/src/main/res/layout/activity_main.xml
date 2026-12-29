@@ -61,8 +61,8 @@
 
                     <ImageButton
                         android:id="@+id/btnSearch"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Search"
                         android:src="@drawable/ic_search"
@@ -70,8 +70,8 @@
 
                     <ImageButton
                         android:id="@+id/btnEqTop"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Equalizer"
                         android:src="@drawable/ic_equalizer"
@@ -79,8 +79,8 @@
 
                     <ImageButton
                         android:id="@+id/btnOverflow"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="More"
                         android:src="@drawable/ic_more"
@@ -233,8 +233,8 @@
 
                     <ImageButton
                         android:id="@+id/btnMiniPlay"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Play or Pause"
                         android:src="@drawable/ic_play"
@@ -242,8 +242,8 @@
 
                     <ImageButton
                         android:id="@+id/btnMiniNext"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Next"
                         android:src="@drawable/ic_next"

@@ -125,6 +125,9 @@ class CardGridAdapter(
         }
         val accent = com.playmusic63.offline.PlayMusicApp.instance.db.getAccentColorInt()
         holder.play.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+        holder.play.imageTintList = android.content.res.ColorStateList.valueOf(
+            com.playmusic63.offline.ui.ResponsiveUi.onAccentColor(accent)
+        )
         holder.title.text = m.title
         holder.sub.text = m.subtitle
         holder.more.visibility = if (m.showMore && onMore != null) View.VISIBLE else View.GONE
