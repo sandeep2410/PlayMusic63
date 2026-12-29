@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.5.1] — 2026-12-29
+### Added
+- **Persistent Release APK Signing** (`app/build.gradle.kts`, `.github/workflows/android-ci.yml`):
+  - Configured persistent PKCS12 signing via GitHub Actions Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) so every release APK from `v6.5.1` onward shares the exact same certificate (`SHA-256: F5:C7:32:9A:...:C3:B2`).
+  - CI now builds and publishes signed non-debuggable release APKs (`PLAY-vX.Y.Z.apk`) verified with `apksigner verify --print-certs`.
+  - **One-time migration:** Back up playlists/favorites via **Settings → Export Backup (.json)**, install `v6.5.1` once over older ephemeral debug APKs, and every future update installs **in-place** via the in-app auto-updater without losing data.
+
 ## [v6.5.0] — 2026-12-29
 ### Added
 - **In-App Auto-Update (GitHub Releases)** (`AppUpdater.kt`, `file_paths.xml`, `AndroidManifest.xml`, `MainActivity.kt`):

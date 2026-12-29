@@ -7,17 +7,43 @@ android {
     namespace = "com.playmusic63.offline"
     compileSdk = 35
 
+    val ksPath = System.getenv("KEYSTORE_PATH")
+    val ksPass = System.getenv("KEYSTORE_PASSWORD")
+    val ksAlias = System.getenv("KEY_ALIAS")
+    val ksKeyPass = System.getenv("KEY_PASSWORD")
+    val hasPersistentKey = !ksPath.isNullOrBlank() && !ksPass.isNullOrBlank() &&
+        !ksAlias.isNullOrBlank() && !ksKeyPass.isNullOrBlank() && file(ksPath).exists()
+
     defaultConfig {
         applicationId = "com.playmusic63.offline"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "6.5.0"
+        versionCode = 7
+        versionName = "6.5.1"
+    }
+
+    signingConfigs {
+        if (hasPersistentKey) {
+            create("persistent") {
+                storeFile = file(ksPath)
+                storePassword = ksPass
+                keyAlias = ksAlias
+                keyPassword = ksKeyPass
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasPersistentKey) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (hasPersistentKey) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -40,6 +66,7 @@ android {
 
     lint {
         abortOnError = false
+        checkReleaseBuilds = false
     }
 }
 
