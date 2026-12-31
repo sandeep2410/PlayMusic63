@@ -106,7 +106,7 @@ jobs:
           APK="${{ steps.apk.outputs.file }}"
           SHA="${{ steps.apk.outputs.sha256 }}"
           SIZE_MB="${{ steps.apk.outputs.size_mb }}"
-          NOTES="PLAY — Created by Sai sandeep Dinakari. Persistently signed R8-minified release APK (seamless in-place auto-update from v6.5.1/v6.6.0/v6.7.0). Highlights: Live Radio bitrate quality filter pills (All kbps · 320 kbps · 128 kbps · Low ~96 kbps) with server-side HTTPS filtering & exact-bitrate sorting, bright green live indicator dot (#00E676) across Home, Live Radio tab, Mini-Player, Now Playing pill & queue rows, plus full v6.7.0 security hardening (R8, pinned cert updater, HTTPS-only, backup exclusions, Play flavor split). Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
+          NOTES="PLAY — Created by Sai sandeep Dinakari. Persistently signed R8-minified release APK (seamless in-place auto-update from v6.5.1/v6.6.0/v6.7.0/v6.8.0). Highlights: new Cast & Audio Output Switcher (Cast icon in toolbar, portrait/landscape/tablet Now Playing & Settings) with live TV/HDMI/Cast, Bluetooth, USB & Speaker discovery, real in-app switching (MediaRouter + setPreferredAudioDevice), one-tap Cast to TV / Smart Display, System Media Output Switcher & Bluetooth Settings, green active Cast indicator, plus v6.8.0 Live Radio bitrate filters (320 / 128 / Low ~96 kbps) & green live dot. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
             gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"

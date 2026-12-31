@@ -188,6 +188,9 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
         }).also { it.attachToRecyclerView(binding.rvQueue) }
 
         binding.btnNpCollapse.setOnClickListener { finish() }
+        binding.btnNpCast.setOnClickListener {
+            CastOutputDialog.show(this, service) { updateCastIcon() }
+        }
         binding.btnNpEq.setOnClickListener { startActivity(Intent(this, EqualizerActivity::class.java)) }
 
         binding.btnNpLyrics.setOnClickListener {
@@ -500,5 +503,19 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             binding.btnNpQueue.imageTintList = ColorStateList.valueOf(if (queueVisible) accent else Color.WHITE)
         }
         if (queueVisible) refreshQueue()
+        updateCastIcon()
+    }
+
+    private fun updateCastIcon() {
+        val summary = com.playmusic63.offline.audio.AudioOutputManager.activeOutputSummary(
+            this,
+            service?.preferredAudioDeviceId
+        )
+        binding.btnNpCast.setImageResource(
+            if (summary.isExternal) R.drawable.ic_cast_connected else R.drawable.ic_cast
+        )
+        binding.btnNpCast.imageTintList = ColorStateList.valueOf(
+            if (summary.isExternal) ResponsiveUi.LIVE_GREEN else Color.WHITE
+        )
     }
 }

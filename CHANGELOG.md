@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.9.0] — 2026-12-31
+### Added
+- **Cast & Audio Output Switcher (`AudioOutputManager.kt`, `CastOutputDialog.kt`, `PlaybackService.kt`):**
+  - Added a **Cast button** (`ic_cast` / `ic_cast_connected`) in the main toolbar, **all 3 Now Playing layouts** (portrait, landscape, tablet `sw600dp`), and **Settings → Audio & Playback**.
+  - Opens a rounded dark **Cast & Audio Output** bottom sheet discovering live **TV / HDMI / Cast / Wireless Display**, **Bluetooth** (`A2DP` / `SCO` / `BLE`), **USB Audio / DAC**, **Wired Headphones**, and **Phone Speaker** routes via `MediaRouter` and `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` with live hot-plug updates (`AudioDeviceCallback`).
+  - Supports **real in-app output switching** (`MediaRouter.selectRoute()` + `ExoPlayer.setPreferredAudioDevice()`) and automatically reloads the matching per-output EQ profile (`Speaker`, `Wired`, `Bluetooth`, `Cast`).
+  - One-tap launchers for **Cast to TV / Smart Display** (Chromecast, Android TV, Fire TV, Samsung & LG TV via `ACTION_CAST_SETTINGS` with Smart View / Display fallback), **System Media Output Switcher** (`LAUNCH_MEDIA_OUTPUT_DIALOG` / Volume Panel on API 29+), and **Bluetooth Devices** (`ACTION_BLUETOOTH_SETTINGS`).
+  - Lights up the Cast icon **bright green (`#00E676`)** (`ic_cast_connected`) whenever playing to TV, Cast, Bluetooth, USB, or wired output.
+  - Zero extra dependencies, zero tracking, zero new permissions — works seamlessly with both **100% offline songs** and **Live Radio**.
+
 ## [v6.8.0] — 2026-12-31
 ### Added
 - **Live Radio Bitrate Quality Filters (`RadioBrowserClient.kt`, `MainActivity.kt`):**

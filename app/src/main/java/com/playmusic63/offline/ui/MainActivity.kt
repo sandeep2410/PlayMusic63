@@ -282,6 +282,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             }
         }
 
+        binding.btnCastTop.setOnClickListener {
+            CastOutputDialog.show(this, service) { updateCastIcons() }
+        }
         binding.btnEqTop.setOnClickListener { startActivity(Intent(this, EqualizerActivity::class.java)) }
         binding.btnSearch.setOnClickListener { toggleSearch() }
         binding.btnOverflow.setOnClickListener { showTopOverflow(it) }
@@ -1436,7 +1439,17 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
 
         addSectionHeader("Audio & Playback")
         val audioCard = newSettingsCard()
-        addSettingRow(audioCard, "Equalizer & Per-Output Profiles", "Separate EQ for Speaker, Wired, and Bluetooth", accentText = true) {
+        val outSummary = com.playmusic63.offline.audio.AudioOutputManager.activeOutputSummary(this, service?.preferredAudioDeviceId)
+        addSettingRow(
+            audioCard,
+            "Cast & Audio Output",
+            "Active: ${outSummary.label} · TV, Chromecast, Bluetooth & USB",
+            accentText = outSummary.isExternal
+        ) {
+            CastOutputDialog.show(this, service) { updateCastIcons(); renderSettings() }
+        }
+        addCardDivider(audioCard)
+        addSettingRow(audioCard, "Equalizer & Per-Output Profiles", "Separate EQ for Speaker, Wired, Bluetooth & Cast", accentText = true) {
             startActivity(Intent(this, EqualizerActivity::class.java))
         }
         addCardDivider(audioCard)
@@ -1602,7 +1615,21 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             }
             lastMiniTrackId = t.id
             binding.btnMiniPlay.setImageResource(if (svc.player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+            updateCastIcons()
         }
+    }
+
+    private fun updateCastIcons() {
+        val summary = com.playmusic63.offline.audio.AudioOutputManager.activeOutputSummary(
+            this,
+            service?.preferredAudioDeviceId
+        )
+        binding.btnCastTop.setImageResource(
+            if (summary.isExternal) R.drawable.ic_cast_connected else R.drawable.ic_cast
+        )
+        binding.btnCastTop.imageTintList = android.content.res.ColorStateList.valueOf(
+            if (summary.isExternal) ResponsiveUi.LIVE_GREEN else Color.WHITE
+        )
     }
 
     override fun onProgressUpdate(positionMs: Long, durationMs: Long) {

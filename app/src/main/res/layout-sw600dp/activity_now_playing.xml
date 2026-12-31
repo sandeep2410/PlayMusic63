@@ -232,6 +232,15 @@
                 app:tint="@color/white" />
 
             <ImageButton
+                android:id="@+id/btnNpCast"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Cast and Audio Output"
+                android:src="@drawable/ic_cast"
+                app:tint="@color/white" />
+
+            <ImageButton
                 android:id="@+id/btnNpEq"
                 android:layout_width="46dp"
                 android:layout_height="46dp"

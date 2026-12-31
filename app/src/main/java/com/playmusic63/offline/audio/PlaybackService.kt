@@ -110,22 +110,35 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    fun activeOutputKey(): String {
-        val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return "default"
-        val outs = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
-        return when {
-            outs.any {
-                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                    it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
-            } -> "bluetooth"
-            outs.any {
-                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                    it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
-            } -> "wired"
-            else -> "speaker"
+    var preferredAudioDeviceId: Int? = null
+        private set
+
+    private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
+
+    fun activeOutputKey(): String =
+        AudioOutputManager.activeOutputSummary(this, preferredAudioDeviceId).eqKey
+
+    fun selectOutputRoute(route: AudioOutputManager.OutputRoute) {
+        if (route.mediaRoute != null) {
+            val mr = getSystemService(Context.MEDIA_ROUTER_SERVICE) as? android.media.MediaRouter
+            runCatching {
+                mr?.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO, route.mediaRoute)
+            }
         }
+        if (route.audioDevice != null && ::player.isInitialized) {
+            preferredAudioDeviceId = route.audioDevice.id
+            runCatching { player.setPreferredAudioDevice(route.audioDevice) }
+        } else if (route.kind == AudioOutputManager.OutputKind.SPEAKER && ::player.isInitialized) {
+            preferredAudioDeviceId = null
+            runCatching { player.setPreferredAudioDevice(null) }
+        }
+        if (::player.isInitialized && player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
+            effectsManager.attachToSession(
+                player.audioSessionId,
+                PlayMusicApp.instance.db.getEqForOutput(activeOutputKey())
+            )
+        }
+        notifyListeners()
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -151,6 +164,35 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.setPlaybackSpeed(PlayMusicApp.instance.db.playbackSpeed)
+
+        val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+        val devCb = object : android.media.AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                if (::player.isInitialized && player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
+                    effectsManager.attachToSession(
+                        player.audioSessionId,
+                        PlayMusicApp.instance.db.getEqForOutput(activeOutputKey())
+                    )
+                }
+                notifyListeners()
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                if (preferredAudioDeviceId != null && removedDevices?.any { it.id == preferredAudioDeviceId } == true) {
+                    preferredAudioDeviceId = null
+                    if (::player.isInitialized) runCatching { player.setPreferredAudioDevice(null) }
+                }
+                if (::player.isInitialized && player.audioSessionId != C.AUDIO_SESSION_ID_UNSET && player.audioSessionId > 0) {
+                    effectsManager.attachToSession(
+                        player.audioSessionId,
+                        PlayMusicApp.instance.db.getEqForOutput(activeOutputKey())
+                    )
+                }
+                notifyListeners()
+            }
+        }
+        audioDeviceCallback = devCb
+        runCatching { am?.registerAudioDeviceCallback(devCb, mainHandler) }
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PLAY::PlaybackWakeLock").apply {
@@ -585,6 +627,11 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         isServiceStarted = false
         mainHandler.removeCallbacks(tickRunnable)
+        audioDeviceCallback?.let { cb ->
+            val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            runCatching { am?.unregisterAudioDeviceCallback(cb) }
+        }
+        audioDeviceCallback = null
         releaseWakeLock()
         effectsManager.release()
         mediaSession?.release()

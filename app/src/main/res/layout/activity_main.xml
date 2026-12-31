@@ -69,6 +69,15 @@
                         app:tint="@color/text_primary" />
 
                     <ImageButton
+                        android:id="@+id/btnCastTop"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Cast and Audio Output"
+                        android:src="@drawable/ic_cast"
+                        app:tint="@color/text_primary" />
+
+                    <ImageButton
                         android:id="@+id/btnEqTop"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
