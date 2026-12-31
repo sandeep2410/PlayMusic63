@@ -317,7 +317,7 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
             binding.tvNpStatusPill.text = when {
                 endOfTrack -> "SLEEP: END OF TRACK"
                 remainingMs != null && remainingMs > 0 -> "SLEEP ${formatDuration(remainingMs)}"
-                t?.isLiveStream == true -> "● LIVE · ${t.format} · ${t.bitrate}"
+                t?.isLiveStream == true -> ResponsiveUi.liveDotText("LIVE · ${t.format} · ${t.bitrate}")
                 else -> "OFFLINE · ${t?.format ?: "AUDIO"}${if (!t?.bitrate.isNullOrBlank()) " · ${t?.bitrate}" else ""}"
             }
         }
@@ -454,7 +454,7 @@ class NowPlayingActivity : AppCompatActivity(), PlaybackService.Listener {
 
         if (svc.sleepTimerEndMs == null && !svc.sleepEndOfTrack) {
             binding.tvNpStatusPill.text = if (t.isLiveStream) {
-                "● LIVE · ${t.format} · ${t.bitrate}"
+                ResponsiveUi.liveDotText("LIVE · ${t.format} · ${t.bitrate}")
             } else {
                 "OFFLINE · ${t.format}${if (t.bitrate.isNotBlank()) " · ${t.bitrate}" else ""}"
             }

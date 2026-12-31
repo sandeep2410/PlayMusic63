@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.8.0] — 2026-12-31
+### Added
+- **Live Radio Bitrate Quality Filters (`RadioBrowserClient.kt`, `MainActivity.kt`):**
+  - Added horizontal **Quality** filter pills (`All kbps` · `320 kbps` · `128 kbps` · `Low (~96 kbps)`) on the Live Radio screen and persisted the selected filter across screen rotations.
+  - Switched Live Radio fetching and search to `/json/stations/search` with server-side `is_https=true`, `hidebroken=true`, `order=votes`, `reverse=true`, `limit=50`, plus `bitrateMin`/`bitrateMax` (`320 kbps` → `256–320`, `128 kbps` → `112–160`, `Low (~96 kbps)` → `32–96`), sorting exact target bitrates (`320`, `128`, `96`) first.
+  - Filtered saved **Favorites** by the selected bitrate tier locally and added an empty-state **Show All kbps** shortcut.
+  - Refreshed Live Radio search box, **Find** button, category chips, and **Retry** button with rounded dark surfaces and WCAG contrast colors.
+- **Green Live Radio Indicator Dot (`ResponsiveUi.kt`, `colors.xml`, `MainActivity.kt`, `NowPlayingActivity.kt`, `Adapters.kt`):**
+  - Colored the `●` live indicator dot bright status green (`#00E676` / `@color/live_green`) everywhere Live Radio appears: Home quick-action pill, `LIVE RADIO` segmented tab (with dark-emerald `#14291D` active background & `#00E676` border so it pops clearly on all 5 theme accents), Mini-Player title, Now Playing status pill, and queue/track list `LIVE` badges.
+
 ## [v6.7.0] — 2026-12-29
 ### Security & Release Hardening (Pre-Launch Audit Fixes)
 - **R8 Minification & Resource Shrinking (`P0`):** Created `app/proguard-rules.pro` and enabled `isMinifyEnabled = true` + `isShrinkResources = true` for release builds; CI now archives `mapping.txt` per release.

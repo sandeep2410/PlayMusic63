@@ -83,7 +83,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
   - **My Library:** Scrollable uppercase tabs — **`PLAYLISTS` · `ARTISTS` · `ALBUMS` · `SONGS` · `GENRES` · `FOLDERS`**, plus Smart Filters (minimum track duration & hidden folders).
   - **Auto-Playlists:** *Thumbs up*, *Last added*, *Offline imports*, and *Most played*, plus custom playlists with **2×2 collage artwork**.
   - **Album / Artist / Genre / Folder / Playlist Detail:** Full-bleed hero cover, Palette-tinted header band, and seam-straddling Play FAB.
-  - **Mixes & Live Radio:** Local offline genre/mood mixes plus opt-in **ad-free Live Internet Radio (`Radio Browser`)** featuring India-first tags (`India`, `Top Global`, `Favorites`, `Hindi`, `Bollywood`, `Tamil`, `Telugu`, `Lo-Fi`, `Jazz`, `Rock`, etc.), search, HLS `.m3u8` streaming, and SQLite-saved Favorites.
+  - **Mixes & Live Radio:** Local offline genre/mood mixes plus opt-in **ad-free Live Internet Radio (`Radio Browser`)** featuring India-first tags (`India`, `Top Global`, `Favorites`, `Hindi`, `Bollywood`, `Tamil`, `Telugu`, `Lo-Fi`, `Jazz`, `Rock`, etc.), **bitrate quality filter pills (`All kbps` · `320 kbps` · `128 kbps` · `Low (~96 kbps)`)** with HTTPS server-side filtering & exact-bitrate sorting, a bright **green live indicator dot (`#00E676`)**, search, HLS `.m3u8` streaming, and SQLite-saved Favorites.
   - **Mini-Player (60dp) with Gestures:** Flush square artwork, thin progress bar, swipe left/right to skip, swipe up to open Now Playing.
   - **Draggable Play Queue:** Reorder with `ItemTouchHelper` drag handles (`≡`), swipe to remove, Save as Playlist, or Trim to current track.
 
@@ -151,8 +151,8 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 Every version tag push automatically builds the APK, verifies it with `apksigner` / `aapt2`, creates the GitHub Release with the APK attached, **and updates the Download Latest APK box and Versions table in `README.md`**:
 
 ```bash
-git tag v6.7.0
-git push origin v6.7.0
+git tag v6.8.0
+git push origin v6.8.0
 ```
 
 ---

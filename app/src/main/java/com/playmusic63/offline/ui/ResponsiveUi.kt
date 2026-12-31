@@ -96,4 +96,20 @@ object ResponsiveUi {
     }
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
+
+    const val LIVE_GREEN: Int = 0xFF00E676.toInt()
+    const val LIVE_GREEN_SURFACE: Int = 0xFF14291D.toInt()
+
+    /** Renders a label prefixed by a bright green live indicator dot (`●`). */
+    fun liveDotText(label: String, dotColor: Int = LIVE_GREEN): CharSequence {
+        val text = "● $label"
+        return android.text.SpannableString(text).apply {
+            setSpan(
+                android.text.style.ForegroundColorSpan(dotColor),
+                0,
+                1,
+                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+    }
 }

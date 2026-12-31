@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     // Live Radio state
     private var radioTabActive = false
     private var radioCategorySpec = "country:IN"
+    private var radioBitrateFilter = RadioBrowserClient.BitrateFilter.ALL
     private var radioStations: List<Track> = emptyList()
     private var radioLoading = false
     private var radioError: String? = null
@@ -168,6 +169,9 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             currentLibTab = savedInstanceState.getInt("lib_tab", 0)
             radioTabActive = savedInstanceState.getBoolean("radio_tab", false)
             radioCategorySpec = savedInstanceState.getString("radio_cat", "country:IN")
+            radioBitrateFilter = RadioBrowserClient.BitrateFilter.fromKey(
+                savedInstanceState.getString("radio_bitrate", "all")
+            )
         }
 
         WindowInsetsHelper.applySystemBarPadding(
@@ -648,7 +652,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             clipToPadding = false
         }
         val actionsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun quickActionPill(label: String, highlighted: Boolean = false, onClick: () -> Unit): TextView = TextView(this).apply {
+        fun quickActionPill(label: CharSequence, highlighted: Boolean = false, onClick: () -> Unit): TextView = TextView(this).apply {
             text = label
             textSize = 12.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -669,7 +673,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             startActivity(Intent(this, NowPlayingActivity::class.java))
         })
         actionsRow.addView(quickActionPill("↻ Scan Audio") { triggerFullDeviceScan() })
-        actionsRow.addView(quickActionPill("● Live Radio") {
+        actionsRow.addView(quickActionPill(ResponsiveUi.liveDotText("Live Radio")) {
             currentScreen = "mixes"; radioTabActive = true; renderCurrentScreen()
             if (radioStations.isEmpty() && !radioLoading) loadRadioCategory(radioCategorySpec)
         })
@@ -972,14 +976,14 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         radioError = null
         if (spec == "favorites") {
             radioLoading = false
-            radioStations = db.getFavoriteStations()
+            radioStations = db.getFavoriteStations().filter { radioBitrateFilter.matches(it.bitrate) }
             if (currentScreen == "mixes" && radioTabActive) renderMixesAndRadio()
             return
         }
         radioLoading = true
         if (currentScreen == "mixes" && radioTabActive) renderMixesAndRadio()
         lifecycleScope.launch {
-            val res = RadioBrowserClient.fetchCategory(spec, limit = 30)
+            val res = RadioBrowserClient.fetchCategory(spec, bitrateFilter = radioBitrateFilter, limit = 50)
             radioLoading = false
             res.onSuccess {
                 radioStations = it
@@ -999,7 +1003,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         radioError = null
         renderMixesAndRadio()
         lifecycleScope.launch {
-            val res = RadioBrowserClient.searchStations(q, limit = 30)
+            val res = RadioBrowserClient.searchStations(q, bitrateFilter = radioBitrateFilter, limit = 50)
             radioLoading = false
             res.onSuccess {
                 radioStations = it
@@ -1026,13 +1030,28 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 setMargins(ph, dp(14), ph, dp(6))
             }
         }
-        fun segBtn(label: String, active: Boolean, onClick: () -> Unit): TextView = TextView(this).apply {
+        fun segBtn(label: CharSequence, active: Boolean, isLive: Boolean = false, onClick: () -> Unit): TextView = TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
             textSize = 12.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(if (active) ResponsiveUi.onAccentColor(accent) else Color.parseColor("#A9A9B8"))
-            background = if (active) ResponsiveUi.roundedBg(accent, dp(12).toFloat()) else null
+            setTextColor(
+                when {
+                    active && isLive -> Color.WHITE
+                    active -> ResponsiveUi.onAccentColor(accent)
+                    else -> Color.parseColor("#A9A9B8")
+                }
+            )
+            background = when {
+                active && isLive -> ResponsiveUi.roundedBg(
+                    ResponsiveUi.LIVE_GREEN_SURFACE,
+                    dp(12).toFloat(),
+                    ResponsiveUi.LIVE_GREEN,
+                    dp(1).coerceAtLeast(2)
+                )
+                active -> ResponsiveUi.roundedBg(accent, dp(12).toFloat())
+                else -> null
+            }
             setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { onClick() }
@@ -1040,7 +1059,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         seg.addView(segBtn("OFFLINE MIXES", !radioTabActive) {
             radioTabActive = false; renderMixesAndRadio()
         })
-        seg.addView(segBtn("● LIVE RADIO", radioTabActive) {
+        seg.addView(segBtn(ResponsiveUi.liveDotText("LIVE RADIO"), radioTabActive, isLive = true) {
             radioTabActive = true
             renderMixesAndRadio()
             if (radioStations.isEmpty() && !radioLoading) loadRadioCategory(radioCategorySpec)
@@ -1072,28 +1091,32 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             return
         }
 
-        // LIVE RADIO UI (powered by Radio Browser — free & ad-free!)
+        // LIVE RADIO UI (powered by Radio Browser — free, ad-free, HTTPS-only!)
         val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setPadding(ph, dp(6), ph, dp(6))
         }
         val etRadio = EditText(this).apply {
             hint = "Search live radio (e.g. Mirchi, Lofi, BBC)…"
             setText(radioSearchText)
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#888894"))
-            setBackgroundColor(Color.parseColor("#232329"))
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setHintTextColor(Color.parseColor("#90909E"))
+            background = ResponsiveUi.roundedBg(Color.parseColor("#1D1D26"), dp(14).toFloat(), Color.parseColor("#22FFFFFF"), 1)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
             isSingleLine = true
             textSize = 13.5f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
         }
-        val btnGo = Button(this).apply {
+        val btnGo = TextView(this).apply {
             text = "Find"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(accent)
-            textSize = 12f
+            gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(ResponsiveUi.onAccentColor(accent))
+            background = ResponsiveUi.roundedBg(accent, dp(14).toFloat())
+            setPadding(dp(16), dp(11), dp(16), dp(11))
+            minHeight = dp(44)
+            textSize = 13f
             setOnClickListener { searchRadio(etRadio.text.toString()) }
         }
         searchRow.addView(etRadio); searchRow.addView(btnGo)
@@ -1103,16 +1126,21 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         val chipScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val chipRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(12), dp(4), dp(12), dp(8))
+            setPadding(ph, dp(4), ph, dp(4))
         }
         RadioBrowserClient.QUICK_CATEGORIES.forEach { (label, spec) ->
             val selected = spec == radioCategorySpec
             chipRow.addView(TextView(this).apply {
                 text = if (spec == "favorites") "★ $label" else label
                 textSize = 12f
-                setTextColor(if (selected) Color.WHITE else Color.parseColor("#C6C6CE"))
-                setBackgroundColor(if (selected) accent else Color.parseColor("#26262C"))
-                setPadding(dp(13), dp(7), dp(13), dp(7))
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (selected) ResponsiveUi.onAccentColor(accent) else Color.parseColor("#D0D0DA"))
+                background = if (selected) {
+                    ResponsiveUi.roundedBg(accent, dp(18).toFloat())
+                } else {
+                    ResponsiveUi.roundedBg(Color.parseColor("#1D1D26"), dp(18).toFloat(), Color.parseColor("#20FFFFFF"), 1)
+                }
+                setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     marginEnd = dp(7)
                 }
@@ -1125,6 +1153,47 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         chipScroll.addView(chipRow)
         binding.pageContainer.addView(chipScroll)
 
+        // Stream Bitrate Quality Filter Pills (All · 320 kbps · 128 kbps · Low ~96 kbps)
+        val brScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val brRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ph, dp(4), ph, dp(8))
+        }
+        brRow.addView(TextView(this).apply {
+            text = "Quality"
+            textSize = 11.5f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#90909E"))
+            setPadding(0, 0, dp(8), 0)
+        })
+        RadioBrowserClient.BitrateFilter.values().forEach { filter ->
+            val selected = filter == radioBitrateFilter
+            brRow.addView(TextView(this).apply {
+                text = filter.label
+                textSize = 11.5f
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (selected) ResponsiveUi.onAccentColor(accent) else Color.parseColor("#CFCFD9"))
+                background = if (selected) {
+                    ResponsiveUi.roundedBg(accent, dp(16).toFloat())
+                } else {
+                    ResponsiveUi.roundedBg(Color.parseColor("#16161E"), dp(16).toFloat(), Color.parseColor("#28FFFFFF"), 1)
+                }
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(6)
+                }
+                setOnClickListener {
+                    if (radioBitrateFilter == filter) return@setOnClickListener
+                    radioBitrateFilter = filter
+                    if (radioSearchText.isNotBlank()) searchRadio(radioSearchText)
+                    else loadRadioCategory(radioCategorySpec)
+                }
+            })
+        }
+        brScroll.addView(brRow)
+        binding.pageContainer.addView(brScroll)
+
         if (radioLoading) {
             binding.pageContainer.addView(ProgressBar(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
@@ -1132,9 +1201,13 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 }
             })
             binding.pageContainer.addView(TextView(this).apply {
-                text = "Tuning Radio Browser stations…"
+                text = if (radioBitrateFilter == RadioBrowserClient.BitrateFilter.ALL) {
+                    "Tuning Radio Browser stations…"
+                } else {
+                    "Finding ${radioBitrateFilter.label} stations…"
+                }
                 gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#A9A9B2"))
+                setTextColor(Color.parseColor("#B4B4BE"))
                 setPadding(dp(16), dp(12), dp(16), dp(24))
             })
             return
@@ -1145,31 +1218,64 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 text = "Could not load live stations ($radioError).\nYour offline library still works normally."
                 gravity = Gravity.CENTER
                 setTextColor(Color.parseColor("#E5A39B"))
-                setPadding(dp(20), dp(28), dp(20), dp(10))
+                setPadding(dp(20), dp(28), dp(20), dp(12))
             })
-            binding.pageContainer.addView(Button(this).apply {
+            binding.pageContainer.addView(TextView(this).apply {
                 text = "Retry"
-                setBackgroundColor(accent); setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ResponsiveUi.onAccentColor(accent))
+                background = ResponsiveUi.roundedBg(accent, dp(20).toFloat())
+                setPadding(dp(22), dp(10), dp(22), dp(10))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                 }
-                setOnClickListener { loadRadioCategory(radioCategorySpec) }
+                setOnClickListener {
+                    if (radioSearchText.isNotBlank()) searchRadio(radioSearchText)
+                    else loadRadioCategory(radioCategorySpec)
+                }
             })
             return
         }
 
         if (radioStations.isEmpty()) {
             binding.pageContainer.addView(TextView(this).apply {
-                text = if (radioCategorySpec == "favorites") "No favorite stations saved yet.\nTap the ⋮ menu or 👍 on any live station to save it here."
-                else "No matching stations found."
+                text = when {
+                    radioCategorySpec == "favorites" && radioBitrateFilter != RadioBrowserClient.BitrateFilter.ALL ->
+                        "No saved favorite stations match ${radioBitrateFilter.label}."
+                    radioCategorySpec == "favorites" ->
+                        "No favorite stations saved yet.\nTap the ⋮ menu or 👍 on any live station to save it here."
+                    radioBitrateFilter != RadioBrowserClient.BitrateFilter.ALL ->
+                        "No HTTPS ${radioBitrateFilter.label} stations found here.\nTry Top Global or switch back to All kbps."
+                    else -> "No matching stations found."
+                }
                 gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#A9A9B2"))
-                setPadding(dp(24), dp(36), dp(24), dp(24))
+                setTextColor(Color.parseColor("#B4B4BE"))
+                setPadding(dp(24), dp(36), dp(24), dp(14))
             })
+            if (radioBitrateFilter != RadioBrowserClient.BitrateFilter.ALL) {
+                binding.pageContainer.addView(TextView(this).apply {
+                    text = "Show All kbps"
+                    gravity = Gravity.CENTER
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(ResponsiveUi.onAccentColor(accent))
+                    background = ResponsiveUi.roundedBg(accent, dp(20).toFloat())
+                    setPadding(dp(20), dp(10), dp(20), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                    }
+                    setOnClickListener {
+                        radioBitrateFilter = RadioBrowserClient.BitrateFilter.ALL
+                        if (radioSearchText.isNotBlank()) searchRadio(radioSearchText)
+                        else loadRadioCategory(radioCategorySpec)
+                    }
+                })
+            }
             return
         }
 
-        addSectionHeader("Live stations (${radioStations.size}) · Powered by Radio Browser")
+        val brSuffix = if (radioBitrateFilter == RadioBrowserClient.BitrateFilter.ALL) "" else " · ${radioBitrateFilter.label}"
+        addSectionHeader("Live stations (${radioStations.size})$brSuffix · Radio Browser")
         val stationCards = radioStations.map { s ->
             val fav = if (db.isFavoriteStation(s.id)) "★ " else ""
             CardModel(s.id, "${fav}${s.title}", "${s.format} · ${s.bitrate} · ${s.streamCountry}", s.artUri, s.fallbackArtRes, showMore = true)
@@ -1458,6 +1564,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         outState.putInt("lib_tab", currentLibTab)
         outState.putBoolean("radio_tab", radioTabActive)
         outState.putString("radio_cat", radioCategorySpec)
+        outState.putString("radio_bitrate", radioBitrateFilter.key)
     }
 
     override fun onStart() {
@@ -1482,7 +1589,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         runOnUiThread {
             val svc = service ?: return@runOnUiThread
             val t = svc.currentTrack() ?: return@runOnUiThread
-            binding.tvMiniTitle.text = if (t.isLiveStream) "● ${t.title}" else t.title
+            binding.tvMiniTitle.text = if (t.isLiveStream) ResponsiveUi.liveDotText(t.title) else t.title
             binding.tvMiniArtist.text = if (t.isLiveStream) "LIVE · ${t.streamCountry.ifBlank { t.genre }}" else t.artist
             if (lastMiniTrackId != null && lastMiniTrackId != t.id) {
                 binding.ivMiniArt.animate().translationX(-28f).alpha(0.35f).setDuration(110L).withEndAction {

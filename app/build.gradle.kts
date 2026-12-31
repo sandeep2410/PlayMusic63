@@ -18,8 +18,8 @@ android {
         applicationId = "com.playmusic63.offline"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "6.7.0"
+        versionCode = 10
+        versionName = "6.8.0"
     }
 
     flavorDimensions += "dist"

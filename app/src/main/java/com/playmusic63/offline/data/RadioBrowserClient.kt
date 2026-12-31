@@ -10,9 +10,38 @@ import java.net.URLEncoder
 
 /**
  * Lightweight zero-dependency client for the community-run Radio Browser API.
- * Completely free, open, ad-free, and requires no API key.
+ * Completely free, open, ad-free, HTTPS-only, and requires no API key.
  */
 object RadioBrowserClient {
+
+    enum class BitrateFilter(
+        val key: String,
+        val label: String,
+        val minKbps: Int?,
+        val maxKbps: Int?,
+        val preferredKbps: Int?
+    ) {
+        ALL("all", "All kbps", null, null, null),
+        HD_320("320", "320 kbps", 256, 320, 320),
+        STD_128("128", "128 kbps", 112, 160, 128),
+        LOW_96("low", "Low (~96 kbps)", 32, 96, 96);
+
+        fun matches(bitrateStr: String): Boolean {
+            if (this == ALL) return true
+            val kbps = parseKbps(bitrateStr) ?: return false
+            val minOk = minKbps == null || kbps >= minKbps
+            val maxOk = maxKbps == null || kbps <= maxKbps
+            return minOk && maxOk
+        }
+
+        companion object {
+            fun fromKey(key: String?): BitrateFilter =
+                values().firstOrNull { it.key == key } ?: ALL
+
+            fun parseKbps(bitrateStr: String): Int? =
+                Regex("\\d+").find(bitrateStr)?.value?.toIntOrNull()
+        }
+    }
 
     private val mirrors = listOf(
         "https://de1.api.radio-browser.info",
@@ -40,28 +69,57 @@ object RadioBrowserClient {
         "Acoustic" to "tag:acoustic"
     )
 
-    suspend fun fetchCategory(spec: String, limit: Int = 30): Result<List<Track>> = withContext(Dispatchers.IO) {
-        val path = when {
-            spec == "top" -> "/json/stations/topvote/$limit"
+    suspend fun fetchCategory(
+        spec: String,
+        bitrateFilter: BitrateFilter = BitrateFilter.ALL,
+        limit: Int = 50
+    ): Result<List<Track>> = withContext(Dispatchers.IO) {
+        val params = mutableListOf(
+            "order=votes",
+            "reverse=true",
+            "hidebroken=true",
+            "is_https=true",
+            "limit=$limit"
+        )
+        bitrateFilter.minKbps?.let { params.add("bitrateMin=$it") }
+        bitrateFilter.maxKbps?.let { params.add("bitrateMax=$it") }
+
+        when {
             spec.startsWith("country:") -> {
-                val code = spec.removePrefix("country:")
-                "/json/stations/bycountrycodeexact/$code?order=votes&reverse=true&hidebroken=true&limit=$limit"
+                val code = URLEncoder.encode(spec.removePrefix("country:"), "UTF-8")
+                params.add("countrycode=$code")
             }
             spec.startsWith("tag:") -> {
                 val tag = URLEncoder.encode(spec.removePrefix("tag:"), "UTF-8")
-                "/json/stations/bytag/$tag?order=votes&reverse=true&hidebroken=true&limit=$limit"
+                params.add("tag=$tag")
             }
-            else -> "/json/stations/topvote/$limit"
+            // "top" uses global votes with optional bitrate filter
         }
-        requestStations(path)
+        val path = "/json/stations/search?${params.joinToString("&")}"
+        requestStations(path, bitrateFilter)
     }
 
-    suspend fun searchStations(query: String, limit: Int = 30): Result<List<Track>> = withContext(Dispatchers.IO) {
+    suspend fun searchStations(
+        query: String,
+        bitrateFilter: BitrateFilter = BitrateFilter.ALL,
+        limit: Int = 50
+    ): Result<List<Track>> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        requestStations("/json/stations/search?name=$q&order=votes&reverse=true&hidebroken=true&limit=$limit")
+        val params = mutableListOf(
+            "name=$q",
+            "order=votes",
+            "reverse=true",
+            "hidebroken=true",
+            "is_https=true",
+            "limit=$limit"
+        )
+        bitrateFilter.minKbps?.let { params.add("bitrateMin=$it") }
+        bitrateFilter.maxKbps?.let { params.add("bitrateMax=$it") }
+        val path = "/json/stations/search?${params.joinToString("&")}"
+        requestStations(path, bitrateFilter)
     }
 
-    private fun requestStations(path: String): Result<List<Track>> {
+    private fun requestStations(path: String, bitrateFilter: BitrateFilter): Result<List<Track>> {
         var lastError: Throwable? = null
         for (base in mirrors) {
             try {
@@ -69,7 +127,7 @@ object RadioBrowserClient {
                     requestMethod = "GET"
                     connectTimeout = 7000
                     readTimeout = 8000
-                    setRequestProperty("User-Agent", "PLAY-Android-OfflineRadio/6.4.0")
+                    setRequestProperty("User-Agent", "PLAY-Android-OfflineRadio/6.8.0")
                     setRequestProperty("Accept", "application/json")
                 }
                 val code = conn.responseCode
@@ -81,7 +139,7 @@ object RadioBrowserClient {
                 val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 conn.disconnect()
                 val arr = JSONArray(body)
-                val out = mutableListOf<Track>()
+                val out = mutableListOf<Pair<Int, Track>>()
                 val seenUrls = HashSet<String>()
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
@@ -97,10 +155,11 @@ object RadioBrowserClient {
                     val codec = obj.optString("codec").trim().uppercase().ifBlank { "STREAM" }
                     val bitrate = obj.optInt("bitrate", 0)
                     val bitrateStr = if (bitrate > 0) "$bitrate kbps" else "Live"
+                    if (!bitrateFilter.matches(bitrateStr)) continue
                     val favicon = obj.optString("favicon").trim().takeIf { it.startsWith("https://", ignoreCase = true) }
 
                     out.add(
-                        Track(
+                        bitrate to Track(
                             id = "radio-$uuid",
                             title = name,
                             artist = country.ifBlank { "Live Radio" },
@@ -122,7 +181,18 @@ object RadioBrowserClient {
                         )
                     )
                 }
-                return Result.success(out)
+
+                // Prefer exact target bitrate (e.g., 320 kbps first in HD, 128 in Std, 96 in Low)
+                val target = bitrateFilter.preferredKbps
+                val sorted = if (target != null) {
+                    out.sortedWith(
+                        compareBy<Pair<Int, Track>> { if (it.first == target) 0 else 1 }
+                            .thenBy { kotlin.math.abs(it.first - target) }
+                    ).map { it.second }
+                } else {
+                    out.map { it.second }
+                }
+                return Result.success(sorted)
             } catch (t: Throwable) {
                 lastError = t
             }

@@ -60,7 +60,7 @@ class TrackAdapter(
         holder.title.text = t.title
         holder.title.setTextColor(if (isActive) accent else Color.WHITE)
         holder.sub.text = "${t.artist} · ${t.album}"
-        holder.dur.text = if (t.isLiveStream) "LIVE" else formatDuration(t.durationMs)
+        holder.dur.text = if (t.isLiveStream) com.playmusic63.offline.ui.ResponsiveUi.liveDotText("LIVE") else formatDuration(t.durationMs)
         holder.itemView.background = if (isActive) {
             com.playmusic63.offline.ui.ResponsiveUi.roundedBg(
                 com.playmusic63.offline.ui.ResponsiveUi.withAlpha(accent, 34),
