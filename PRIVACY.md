@@ -17,11 +17,12 @@
 - **Internet (`INTERNET`):** Used **solely** for:
   1. Optional ad-free **Live Internet Radio** station discovery and HTTPS audio streaming via the public **Radio Browser** API (`api.radio-browser.info`).
   2. Checking **GitHub Releases** (`api.github.com` / `github.com`) for newer **PLAY** app versions (can be disabled anytime in **Settings → Auto-Check for Updates**).
+  3. Optional **Official YouTube Embedded Player** (`googleapis.com` / `youtube.com` / `ytimg.com`), **only** if you enter your own Google Cloud YouTube Data API v3 key and explicitly search or play a video. Your API key is stored encrypted with **Android Keystore (`AES-256-GCM`)**, excluded from cloud backups, and never shared anywhere else.
 - **Install Packages (`REQUEST_INSTALL_PACKAGES`, sideload builds only):** Strictly to let you install a verified **PLAY** update APK downloaded from GitHub Releases (omitted from the Google Play build flavor).
 
 ## Local Storage & Deleting Your Data
 - Playlists, favorites, ratings, play counts, EQ profiles, and settings are stored **locally** in SQLite/SharedPreferences on your device.
-- You can export/restore your own JSON backup anytime, or erase all local app data in **Settings → Library, Filters & Backup → Clear All Local Data** (or by uninstalling the app).
+- You can export/restore your own JSON backup anytime, remove your YouTube API key in **Settings → YouTube Embedded Player**, or erase all local app data in **Settings → Library, Filters & Backup → Clear All Local Data** (or by uninstalling the app).
 
 ## Contact
 For privacy questions or security reports, please open an issue at https://github.com/sandeep2410/PlayMusic63/issues.

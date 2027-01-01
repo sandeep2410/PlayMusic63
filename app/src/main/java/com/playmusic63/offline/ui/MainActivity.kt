@@ -260,6 +260,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                 R.id.nav_recents -> { currentScreen = "recents"; renderCurrentScreen() }
                 R.id.nav_library -> { currentScreen = "library"; renderCurrentScreen() }
                 R.id.nav_mixes -> { currentScreen = "mixes"; renderCurrentScreen() }
+                R.id.nav_youtube -> YouTubePlayerActivity.open(this)
                 R.id.nav_import -> showScanOrImportDialog()
                 R.id.nav_equalizer -> startActivity(Intent(this, EqualizerActivity::class.java))
                 R.id.nav_sleep_timer -> Dialogs.showSleepTimer(this, service)
@@ -524,6 +525,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         PopupMenu(this, anchor).apply {
             menu.add("Shuffle all")
             menu.add("Live Radio")
+            menu.add("YouTube (Official Embed)")
             menu.add("Listening stats (PLAY Replay)")
             menu.add("Scan all device audio")
             menu.add("Import audio files")
@@ -542,6 +544,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
                         currentScreen = "mixes"; radioTabActive = true; renderCurrentScreen()
                         if (radioStations.isEmpty()) loadRadioCategory(radioCategorySpec)
                     }
+                    "YouTube (Official Embed)" -> YouTubePlayerActivity.open(this@MainActivity)
                     "Listening stats (PLAY Replay)" -> FeatureDialogs.showListeningStats(this@MainActivity)
                     "Scan all device audio" -> triggerFullDeviceScan()
                     "Import audio files" -> importPicker.launch(arrayOf("audio/*"))
@@ -680,6 +683,7 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             currentScreen = "mixes"; radioTabActive = true; renderCurrentScreen()
             if (radioStations.isEmpty() && !radioLoading) loadRadioCategory(radioCategorySpec)
         })
+        actionsRow.addView(quickActionPill("▶ YouTube") { YouTubePlayerActivity.open(this) })
         actionsRow.addView(quickActionPill("Equalizer") { startActivity(Intent(this, EqualizerActivity::class.java)) })
         actionsRow.addView(quickActionPill("Favorites") { DetailActivity.open(this, "auto", "auto-thumbs") })
         actionsScroll.addView(actionsRow)
@@ -1312,20 +1316,98 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
     }
 
     private fun renderSearch(query: String) {
-        showRecyclerMode(1)
-        val q = query.trim().lowercase()
+        val raw = query.trim()
+        val q = raw.lowercase()
         val matches = if (q.isEmpty()) repo.allTracks else repo.allTracks.filter {
             "${it.title} ${it.artist} ${it.album} ${it.genre} ${it.folder}".lowercase().contains(q)
         }
-        binding.rvMainList.setPadding(0, dp(6), 0, listBottomPad())
-        binding.rvMainList.adapter = TrackAdapter(
-            matches, service?.currentTrack()?.id,
-            onClick = { _, pos ->
-                service?.playQueue(matches, pos, "Search")
-                startActivity(Intent(this, NowPlayingActivity::class.java))
-            },
-            onMore = { t -> Dialogs.showTrackMenu(this, t, service) { renderSearch(query) } }
-        )
+        showScrollMode()
+        val ph = pagePadH()
+
+        if (raw.isNotEmpty()) {
+            val ytCard = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = ResponsiveUi.roundedBg(
+                    Color.parseColor("#231416"),
+                    dp(14).toFloat(),
+                    Color.parseColor("#66EF4444"),
+                    1
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(ph, dp(12), ph, dp(6)) }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { YouTubePlayerActivity.open(this@MainActivity, raw) }
+            }
+            ytCard.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_youtube_play)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FF5252"))
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) }
+            })
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this).apply {
+                text = "Search \"$raw\" on YouTube"
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            col.addView(TextView(this).apply {
+                text = if (com.playmusic63.offline.data.SecureKeyStore.hasYouTubeApiKey(this@MainActivity)) {
+                    "Play inside PLAY via official YouTube embed"
+                } else {
+                    "Tap to set up your free YouTube API v3 key"
+                }
+                textSize = 11.5f
+                setTextColor(Color.parseColor("#D4B4B8"))
+            })
+            ytCard.addView(col)
+            ytCard.addView(TextView(this).apply {
+                text = "PLAY"
+                textSize = 11f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = ResponsiveUi.roundedBg(Color.parseColor("#E53935"), dp(10).toFloat())
+                setPadding(dp(10), dp(5), dp(10), dp(5))
+            })
+            binding.pageContainer.addView(ytCard)
+        }
+
+        addSectionHeader("Local Library (${matches.size})")
+        if (matches.isEmpty()) {
+            binding.pageContainer.addView(TextView(this).apply {
+                text = "No offline songs match \"$raw\"."
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#90909E"))
+                setPadding(dp(20), dp(28), dp(20), dp(24))
+            })
+            return
+        }
+        val rv = RecyclerView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            isNestedScrollingEnabled = false
+            adapter = TrackAdapter(
+                matches, service?.currentTrack()?.id,
+                onClick = { _, pos ->
+                    service?.playQueue(matches, pos, "Search")
+                    startActivity(Intent(this@MainActivity, NowPlayingActivity::class.java))
+                },
+                onMore = { t -> Dialogs.showTrackMenu(this@MainActivity, t, service) { renderSearch(query) } }
+            )
+        }
+        binding.pageContainer.addView(rv)
     }
 
     private fun newSettingsCard(): LinearLayout {
@@ -1505,6 +1587,28 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
         }
         binding.pageContainer.addView(libCard)
 
+        addSectionHeader("YouTube Embedded Player (Official)")
+        val ytSettingsCard = newSettingsCard()
+        val hasYtKey = com.playmusic63.offline.data.SecureKeyStore.hasYouTubeApiKey(this)
+        addSettingRow(
+            ytSettingsCard,
+            "YouTube Data API v3 Key",
+            if (hasYtKey) "Configured & encrypted with Android Keystore · Tap to edit or remove"
+            else "Add your free Google Cloud API key to search & play YouTube inside PLAY",
+            accentText = hasYtKey
+        ) {
+            YouTubeKeyDialog.show(this) { renderSettings() }
+        }
+        addCardDivider(ytSettingsCard)
+        addSettingRow(
+            ytSettingsCard,
+            "Open YouTube Search & Player",
+            "Plays inside YouTube's visible official embedded player (no background audio)"
+        ) {
+            YouTubePlayerActivity.open(this)
+        }
+        binding.pageContainer.addView(ytSettingsCard)
+
         addSectionHeader("Updates & About")
         val aboutCard = newSettingsCard()
         addSwitchRow(
@@ -1538,14 +1642,15 @@ class MainActivity : AppCompatActivity(), PlaybackService.Listener {
             }
         }
         addCardDivider(aboutCard)
-        addSettingRow(aboutCard, "Clear All Local Data", "Erase playlists, ratings, stats, favorite stations & settings") {
+        addSettingRow(aboutCard, "Clear All Local Data", "Erase playlists, ratings, stats, favorite stations, API key & settings") {
             android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Clear all local data?")
-                .setMessage("This removes your saved playlists, ratings, play history, favorite radio stations, and app settings. Your audio files on device storage will NOT be deleted.")
+                .setMessage("This removes your saved playlists, ratings, play history, favorite radio stations, saved YouTube API key, and app settings. Your audio files on device storage will NOT be deleted.")
                 .setPositiveButton("Clear Data") { _, _ ->
                     lifecycleScope.launch {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             db.clearAllUserData()
+                            com.playmusic63.offline.data.SecureKeyStore.clearYouTubeApiKey(this@MainActivity)
                             java.io.File(cacheDir, "updates").deleteRecursively()
                             java.io.File(filesDir, "imported_art").deleteRecursively()
                             java.io.File(filesDir, "lyrics").deleteRecursively()

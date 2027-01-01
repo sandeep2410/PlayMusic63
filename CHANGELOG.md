@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [v6.10.0] — 2027-01-01
+### Added
+- **Official YouTube Embedded Player (`YouTubeApiClient.kt`, `YouTubePlayerActivity.kt`, `YouTubeKeyDialog.kt`, `SecureKeyStore.kt`):**
+  - Search YouTube directly inside **PLAY** using the official **YouTube Data API v3** (`videoEmbeddable=true`, `Music` / `All Videos` filter pills) and play results inside a **visible official YouTube IFrame WebView player** with YouTube controls, branding, and landscape fullscreen support.
+  - **Bring-Your-Own-Key Security (Zero Hardcoded Secrets):** Users paste their own free Google Cloud YouTube Data API v3 key, stored encrypted on-device with **Android Keystore (`AES-256-GCM`)** in `play_secure_prefs.xml` (excluded from cloud backup & device transfer, and wiped on **Clear All Local Data**).
+  - **Strictly ToS-Compliant & Hardened:** Pauses embedded playback automatically on `onPause()` / screen off (no unauthorized background audio-only playback or stream scraping), blocks cleartext/mixed content, disables `file://` & `content://` access, enforces HTTPS-only YouTube/Google domain allowlisting inside `WebView`, and uses zero `addJavascriptInterface`.
+  - Accessible from the **Home `▶ YouTube` pill**, **top search results (`Search on YouTube`)**, **navigation drawer (`YouTube (Official Embed)`)**, **overflow menu**, and **Settings → YouTube Embedded Player**.
+
 ## [v6.9.0] — 2026-12-31
 ### Added
 - **Cast & Audio Output Switcher (`AudioOutputManager.kt`, `CastOutputDialog.kt`, `PlaybackService.kt`):**

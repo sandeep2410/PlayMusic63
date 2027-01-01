@@ -106,7 +106,7 @@ jobs:
           APK="${{ steps.apk.outputs.file }}"
           SHA="${{ steps.apk.outputs.sha256 }}"
           SIZE_MB="${{ steps.apk.outputs.size_mb }}"
-          NOTES="PLAY — Created by Sai sandeep Dinakari. Persistently signed R8-minified release APK (seamless in-place auto-update from v6.5.1/v6.6.0/v6.7.0/v6.8.0). Highlights: new Cast & Audio Output Switcher (Cast icon in toolbar, portrait/landscape/tablet Now Playing & Settings) with live TV/HDMI/Cast, Bluetooth, USB & Speaker discovery, real in-app switching (MediaRouter + setPreferredAudioDevice), one-tap Cast to TV / Smart Display, System Media Output Switcher & Bluetooth Settings, green active Cast indicator, plus v6.8.0 Live Radio bitrate filters (320 / 128 / Low ~96 kbps) & green live dot. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
+          NOTES="PLAY — Created by Sai sandeep Dinakari. Persistently signed R8-minified release APK (seamless in-place auto-update from v6.5.1–v6.9.0). Highlights: new Official YouTube Embedded Player (search with your own Keystore-encrypted YouTube Data API v3 key and play inside a visible hardened YouTube IFrame WebView with fullscreen & Music/All Videos filters — strictly ToS-compliant, zero scraping, zero hardcoded keys), plus v6.9.0 Cast & Audio Output Switcher & v6.8.0 Live Radio bitrate filters (320/128/~96 kbps). Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
             gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"
