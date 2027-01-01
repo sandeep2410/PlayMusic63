@@ -31,12 +31,12 @@
 <!-- LATEST_DOWNLOAD_START -->
 ## Download Latest APK
 
-> **PLAY `v6.10.0`** · Released `2027-01-01` · `5.14 MB` · **Offline Library + Live Radio · Zero Ads**
+> **PLAY `v6.9.0`** · Released `2026-12-31` · `5.12 MB` · **Offline Library + Live Radio · Zero Ads**
 
-- **Direct APK Download:** [`PLAY-v6.10.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.10.0/PLAY-v6.10.0.apk)
-- **Release Page:** [github.com/sandeep2410/PlayMusic63/releases/tag/v6.10.0](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.10.0)
+- **Direct APK Download:** [`PLAY-v6.9.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.9.0/PLAY-v6.9.0.apk)
+- **Release Page:** [github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0)
 - **Package ID:** `com.playmusic63.offline` (`minSdk 24` / `targetSdk 35`)
-- **SHA-256:** `6b861e63ea96e12ff30a71b590e0f7dbc6b4417b4c8b19c120d7aa2410eadda8`
+- **SHA-256:** `24f051c4cdb3332dda285313a2d8f9a7d459989346a52f030271a9c9a5a69249`
 <!-- LATEST_DOWNLOAD_END -->
 
 ### Install on Android
@@ -53,8 +53,7 @@ This table is **automatically updated by GitHub Actions on every release tag (`v
 <!-- RELEASES_TABLE_START -->
 | Version | Date | APK File | Size | SHA-256 (Prefix) | Release Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`v6.10.0`** *(Latest)* | `2027-01-01` | [`PLAY-v6.10.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.10.0/PLAY-v6.10.0.apk) | `5.14 MB` | `6b861e63ea96e12f…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.10.0) |
-| **`v6.9.0`** | `2026-12-31` | [`PLAY-v6.9.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.9.0/PLAY-v6.9.0.apk) | `5.12 MB` | `24f051c4cdb3332d…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0) |
+| **`v6.9.0`** *(Latest)* | `2026-12-31` | [`PLAY-v6.9.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.9.0/PLAY-v6.9.0.apk) | `5.12 MB` | `24f051c4cdb3332d…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0) |
 | **`v6.8.0`** | `2026-12-31` | [`PLAY-v6.8.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.8.0/PLAY-v6.8.0.apk) | `5.11 MB` | `cab2b14aa6fd149c…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.8.0) |
 | **`v6.7.0`** | `2026-12-29` | [`PLAY-v6.7.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.7.0/PLAY-v6.7.0.apk) | `5.11 MB` | `f8a117639e4c9c66…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.7.0) |
 | **`v6.6.0`** | `2026-12-29` | [`PLAY-v6.6.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.6.0/PLAY-v6.6.0.apk) | `8.36 MB` | `2929f4cbb67c9fae…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.6.0) |
@@ -95,7 +94,6 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 - **Full Device Audio Scanning** — Auto-scans on launch when permitted, sweeps both `MediaStore.Audio.Media` and `MediaStore.Files` (no `IS_MUSIC` restriction, all folders & durations visible by default — music, downloads, WhatsApp/Telegram, recordings, ringtones, `.mp3`, `.flac`, `.m4a`, `.wav`, `.ogg`, `.aac`, `.opus`, `.amr`), opens **`SONGS`** immediately after scanning, plus **SAF file importer** and opt-in Smart Filters.
 - **Device-Adaptive 5-Band Equalizer with Per-Output Profiles** — Equal-weighted vertical slider columns (`60Hz`, `230Hz`, `910Hz`, `3.6kHz`, `14kHz`), live bezier curve (`EqCurveView`), presets, **Bass Boost**, and **Virtualizer** saved independently for `Bluetooth`, `Wired`, `Speaker`, and `Cast`.
 - **Cast & Audio Output Switcher (TV, Bluetooth & USB)** — Tap the **Cast icon** in the toolbar, Now Playing (portrait/landscape/tablet), or Settings to view and switch live outputs (`TV / HDMI / Cast`, `Bluetooth`, `USB DAC`, `Wired Headphones`, `Phone Speaker`) using `MediaRouter` + `ExoPlayer.setPreferredAudioDevice()`, plus one-tap **Cast to TV / Smart Display**, **System Media Output Switcher**, and **Bluetooth Settings**. Lights up green (`#00E676`) whenever routed to an external device.
-- **Official YouTube Embedded Player (Bring Your Own API Key)** — Search YouTube directly inside **PLAY** using your own free Google Cloud **YouTube Data API v3** key (encrypted on-device with **Android Keystore `AES-256-GCM`**, zero hardcoded keys) and play results inside a **visible official YouTube IFrame WebView** with fullscreen support and `Music` / `All Videos` filters. Strictly ToS-compliant (pauses when backgrounded; zero scraping or stream extraction).
 - **In-App Auto-Update (GitHub Releases)** — Automatically checks for new **PLAY** releases on launch (1-hour throttle, toggleable) or manually in **Settings → Updates & About**, downloads the APK with live progress & **SHA-256 verification**, and launches the Android installer via `FileProvider`.
 - **Sleep Timer, Listening Stats (`PLAY Replay`) & JSON Backup/Restore** — Export/restore playlists, ratings, stats, favorite radio stations, EQ profiles, and settings via SAF.
 - **Privacy First** — Local playback works **100% offline**. `android.permission.INTERNET` is used **solely** for optional Live Internet Radio streams (`Radio Browser`) and GitHub Releases update checks. Zero ads, zero analytics, zero tracking, zero accounts. Official *Find on YouTube Music* handoff opens `music.youtube.com/search` without scraping or DRM bypassing.

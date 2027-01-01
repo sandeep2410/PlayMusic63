@@ -106,7 +106,7 @@ jobs:
           APK="${{ steps.apk.outputs.file }}"
           SHA="${{ steps.apk.outputs.sha256 }}"
           SIZE_MB="${{ steps.apk.outputs.size_mb }}"
-          NOTES="PLAY — Created by Sai sandeep Dinakari. Persistently signed R8-minified release APK (seamless in-place auto-update from v6.5.1–v6.9.0). Highlights: new Official YouTube Embedded Player (search with your own Keystore-encrypted YouTube Data API v3 key and play inside a visible hardened YouTube IFrame WebView with fullscreen & Music/All Videos filters — strictly ToS-compliant, zero scraping, zero hardcoded keys), plus v6.9.0 Cast & Audio Output Switcher & v6.8.0 Live Radio bitrate filters (320/128/~96 kbps). Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
+          NOTES="PLAY — Created by Sai sandeep Dinakari. Rollback release restoring the exact v6.9.0 app experience (removed v6.10.0 Official YouTube Embedded Player / API key setup). Published as v6.10.1 (versionCode 13) so both v6.9.0 and v6.10.0 update seamlessly in-place. Includes Cast & Audio Output Switcher (TV, Cast, Bluetooth, USB), Live Radio bitrate filters (320 / 128 / Low ~96 kbps), green live dot, and full v6.7.0 security hardening. Package: com.playmusic63.offline | Size: ${SIZE_MB} | SHA-256: ${SHA}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
             gh release edit "$GITHUB_REF_NAME" --title "PLAY (${GITHUB_REF_NAME})" --notes "$NOTES"

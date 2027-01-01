@@ -2,13 +2,11 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="gpm63_prefs.xml" />
-        <exclude domain="sharedpref" path="play_secure_prefs.xml" />
         <exclude domain="file" path="demo_tracks/" />
         <exclude domain="file" path="imported_art/" />
         <exclude domain="root" path="cache/" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="play_secure_prefs.xml" />
         <exclude domain="file" path="demo_tracks/" />
         <exclude domain="root" path="cache/" />
     </device-transfer>

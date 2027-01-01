@@ -5,7 +5,6 @@
         <item android:id="@+id/nav_recents" android:icon="@drawable/ic_clock" android:title="@string/nav_recents" />
         <item android:id="@+id/nav_library" android:icon="@drawable/ic_library" android:title="@string/nav_library" />
         <item android:id="@+id/nav_mixes" android:icon="@drawable/ic_radio" android:title="@string/nav_mixes" />
-        <item android:id="@+id/nav_youtube" android:icon="@drawable/ic_youtube_play" android:title="YouTube (Official Embed)" />
     </group>
     <item android:title="Audio &amp; Local Files">
         <menu>
