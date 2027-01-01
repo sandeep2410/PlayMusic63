@@ -31,12 +31,12 @@
 <!-- LATEST_DOWNLOAD_START -->
 ## Download Latest APK
 
-> **PLAY `v6.9.0`** · Released `2026-12-31` · `5.12 MB` · **Offline Library + Live Radio · Zero Ads**
+> **PLAY `v6.10.1`** · Released `2027-01-01` · `5.12 MB` · **Offline Library + Live Radio · Zero Ads**
 
-- **Direct APK Download:** [`PLAY-v6.9.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.9.0/PLAY-v6.9.0.apk)
-- **Release Page:** [github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0)
+- **Direct APK Download:** [`PLAY-v6.10.1.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.10.1/PLAY-v6.10.1.apk)
+- **Release Page:** [github.com/sandeep2410/PlayMusic63/releases/tag/v6.10.1](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.10.1)
 - **Package ID:** `com.playmusic63.offline` (`minSdk 24` / `targetSdk 35`)
-- **SHA-256:** `24f051c4cdb3332dda285313a2d8f9a7d459989346a52f030271a9c9a5a69249`
+- **SHA-256:** `d97c45a14eb45fa0bc0b895128321fcf28e7d37e2e3e853bcef69f7916fffe17`
 <!-- LATEST_DOWNLOAD_END -->
 
 ### Install on Android
@@ -53,7 +53,8 @@ This table is **automatically updated by GitHub Actions on every release tag (`v
 <!-- RELEASES_TABLE_START -->
 | Version | Date | APK File | Size | SHA-256 (Prefix) | Release Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`v6.9.0`** *(Latest)* | `2026-12-31` | [`PLAY-v6.9.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.9.0/PLAY-v6.9.0.apk) | `5.12 MB` | `24f051c4cdb3332d…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0) |
+| **`v6.10.1`** *(Latest)* | `2027-01-01` | [`PLAY-v6.10.1.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.10.1/PLAY-v6.10.1.apk) | `5.12 MB` | `d97c45a14eb45fa0…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.10.1) |
+| **`v6.9.0`** | `2026-12-31` | [`PLAY-v6.9.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.9.0/PLAY-v6.9.0.apk) | `5.12 MB` | `24f051c4cdb3332d…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.9.0) |
 | **`v6.8.0`** | `2026-12-31` | [`PLAY-v6.8.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.8.0/PLAY-v6.8.0.apk) | `5.11 MB` | `cab2b14aa6fd149c…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.8.0) |
 | **`v6.7.0`** | `2026-12-29` | [`PLAY-v6.7.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.7.0/PLAY-v6.7.0.apk) | `5.11 MB` | `f8a117639e4c9c66…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.7.0) |
 | **`v6.6.0`** | `2026-12-29` | [`PLAY-v6.6.0.apk`](https://github.com/sandeep2410/PlayMusic63/releases/download/v6.6.0/PLAY-v6.6.0.apk) | `8.36 MB` | `2929f4cbb67c9fae…` | [Notes](https://github.com/sandeep2410/PlayMusic63/releases/tag/v6.6.0) |
